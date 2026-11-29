@@ -1,6 +1,7 @@
 // Market scene: failed attempts to afford food lead into stealing and the pursuit.
 import * as THREE from 'three';
 import * as TX from '../world/textures.js';
+import {MarketCrowd} from '../systems/market-crowd.mjs';
 import { marketNavigation } from '../world/market-navigation.mjs';
 import { loadStreetReference } from '../world/street-reference.js';
 import { BeggingPosture } from '../systems/physical/begging.mjs';
@@ -680,7 +681,7 @@ export function buildStreet(ctx) {
   const marketPlaceholders = new THREE.Group();marketPlaceholders.name='market-placeholder-visuals';root.add(marketPlaceholders);
   const preserved = new Set([food,tailor,heap,carton,vendor,tailorMan,chaiMan,seller,dust,...kids,...counted]);
   for(const o of [...root.children])if(!laneChildren.has(o)&&o!==marketPlaceholders&&!preserved.has(o))marketPlaceholders.attach(o);
-  let referenceData = null,crowdNav=null;
+  let referenceData = null,crowdNav=null,crowdMotor=null;
   const ready = (async()=>{
     referenceData=await loadStreetReference(root,{food,tailor,parcel,heap,carton,laneLots,laneHangings,foodItem:ctx.foodItem});
     marketPlaceholders.visible=false;
@@ -696,46 +697,11 @@ export function buildStreet(ctx) {
   })();
 
   // ---------- the crowd ----------
-  const loops = [
-    [
-      [23, 4],
-      [30, 4],
-      [37, 6],
-      [38.5, 9],
-      [30, 8.8],
-      [24, 7],
-    ],
-    [
-      [24, 1],
-      [33, 0.6],
-      [38, 1.5],
-      [38, 5],
-      [33, 6.4],
-      [25, 5.8],
-    ],
-    [
-      [38, 9.6],
-      [33, 9.5],
-      [27, 8.4],
-      [23, 8.6],
-      [27, 9.4],
-      [33, 10],
-    ],
-  ];
   const walkers = [];
   for (let i = 0; i < 15; i++) {
-    const w = makeWalker(i);
-    const path = loops[i % 3].map(
-      ([px, pz]) => new THREE.Vector3(px + (rand() - 0.5) * 0.8, 0, pz + (rand() - 0.5) * 0.8),
-    );
-    if (i % 2) path.reverse();
-    const seg = i % path.length;
-    w.position.copy(path[seg]);
+    const w = makeWalker(i);w.visible=false;
     root.add(w);
     Object.assign(w.userData, {
-      path,
-      seg: (seg + 1) % path.length,
-      v: 0.95 + rand() * 0.4,
       walk: 1,
       lastStep: 0,
     });
@@ -745,7 +711,7 @@ export function buildStreet(ctx) {
     [38.0, -0.4, 2.5],
     [38.7, 0.3, -0.6],
   ].forEach(([px, pz, ry], i) => {
-    const f = makeWalker(i + 11);
+    const f = makeWalker(i + 11);f.visible=false;
     f.position.set(px, 0, pz);
     f.rotation.y = ry;
     f.userData.walk = 0;
@@ -758,12 +724,7 @@ export function buildStreet(ctx) {
     const reserve=(x,z,w,d,source)=>({minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,source});
     const reservations=[reserve(28,9.15,2.4,2.6,'seller approach'),reserve(31,-.8,1.6,1.4,'food interaction'),reserve(23.3,-1.9,1.5,1.2,'scrap pickup'),reserve(BEG.x,BEG.z-1.4,1.8,1.8,'begging approach'),reserve(29,6.55,1.2,1.2,'produce seller')];
     crowdNav=marketNavigation([...referenceData.npcObstacles,...reservations]);
-    for(const [index,w] of walkers.entries()){const u=w.userData;
-      if(u.idle){const safe=crowdNav.project(w.position);w.position.set(safe.x,0,safe.z);continue;}
-      const original=u.path,path=[];
-      for(let i=0;i<original.length;i++)path.push(...crowdNav.route(original[i],original[(i+1)%original.length]).slice(0,-1));
-      u.path=path.map(p=>new THREE.Vector3(p.x,0,p.z));const start=Math.floor(index/15*path.length)%path.length;w.position.copy(u.path[start]);u.seg=(start+1)%u.path.length;
-    }
+    crowdMotor=new MarketCrowd(walkers,crowdNav);
     referenceData.pedestrianReservations=reservations;
   }
 
@@ -1004,39 +965,15 @@ export function buildStreet(ctx) {
   function update(dt, t, active = true) {
     // the square lives whether or not you're looking
     player.headWorld(head);
-    walkers.forEach((w) => {
-      const u = w.userData;
-      if (u.idle) {
-        animateIdle(w, t, dt);
-        return;
+    if(crowdMotor)crowdMotor.update(dt,head);
+    walkers.forEach(w=>{
+      const u=w.userData;
+      if(u.idle||!u.walk)animateIdle(w,t+u.phase,dt);
+      else animateWalker(w,t+u.phase,dt);
+      const stepN=Math.floor(u.stride/.7);
+      if(stepN!==u.lastStep){u.lastStep=stepN;
+        if(CROWD_STEPS>0&&head.distanceTo(w.position)<2&&audio.ready&&active)audio.oneShot('step',{object:w,volume:CROWD_STEPS,rate:.9+u.random()*.25,ref:1.2});
       }
-      if(!crowdNav)return;
-      const tgt = u.path[u.seg],dx=tgt.x-w.position.x,dz=tgt.z-w.position.z,d=Math.hypot(dx,dz);
-      const near=Math.hypot(head.x-w.position.x,head.z-w.position.z),v=u.v*(near<1.2?.55:1);
-      const beforeX=w.position.x,beforeZ=w.position.z;
-      if(d<.001){w.position.copy(tgt);u.seg=(u.seg+1)%u.path.length;}
-      else{
-        const step=Math.min(d,v*dt),candidate={x:w.position.x+dx/d*step,z:w.position.z+dz/d*step};
-        if(crowdNav.segment(w.position,candidate)&&Math.hypot(candidate.x-head.x,candidate.z-head.z)>=.62){
-          w.rotation.y=damp(w.rotation.y,w.rotation.y+Math.atan2(Math.sin(Math.atan2(candidate.x-w.position.x,candidate.z-w.position.z)-w.rotation.y),Math.cos(Math.atan2(candidate.x-w.position.x,candidate.z-w.position.z)-w.rotation.y)),6,dt);
-          w.position.x=candidate.x;w.position.z=candidate.z;
-        }
-      }
-      const travelled=Math.hypot(w.position.x-beforeX,w.position.z-beforeZ);
-      u.stride += travelled;
-      u.walk = travelled>1e-5?1:0;
-      if(u.walk)animateWalker(w,t,dt);else animateIdle(w,t,dt);
-      const stepN = Math.floor(u.stride / 0.7);
-      if (stepN !== u.lastStep) {
-        u.lastStep = stepN;
-        if (CROWD_STEPS > 0 && near < 2 && audio.ready && active)
-          audio.oneShot('step', {
-            object: w,
-            volume: CROWD_STEPS,
-            rate: 0.9 + Math.random() * 0.25,
-            ref: 1.2,
-          });
-      } // silent, like your own
     });
     steam.forEach((sp, k) => {
       const f = (t * 0.3 + k / 6) % 1;
@@ -1213,7 +1150,7 @@ export function buildStreet(ctx) {
               if(!posture.accessible)break;
             }
             player.xrPostureLock=false;
-            if(posture.accessible)player.xrRecalibrate=true;
+            // Preserve the standing calibration even when continuing seated.
           }
           player.canMove = true;
           vendor.rotation.y = Math.PI; // the vendor has turned away to serve someone
@@ -1356,7 +1293,7 @@ export function buildStreet(ctx) {
     get referenceData() { return referenceData; },
     anchors: { food, tailor, parcel, heap, carton, vendor, tailorMan, seller },
     marketPlaceholders,
-    crowd:{walkers,get navigation(){return crowdNav;}},
+    crowd:{walkers,get navigation(){return crowdNav;},get motor(){return crowdMotor;}},
     update,
     start,
     stop,

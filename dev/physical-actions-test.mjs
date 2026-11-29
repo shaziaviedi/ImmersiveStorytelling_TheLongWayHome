@@ -12,12 +12,13 @@ input.hands[1].squeeze=0;tick();input.hands[1].squeeze=1;assert.equal(tick().pic
 function move(to){const from=input.hands[1].position.clone(),steps=Math.ceil(from.distanceTo(to)/.025);for(let i=1;i<=steps;i++){input.hands[1].position.lerpVectors(from,to,i/steps);tick();}}
 move(new V(n.x+.04,n.y,n.z+.16));assert.equal(sew.mode,'feed');
 const placed=sew.progress;for(let i=0;i<300;i++)tick();assert.equal(sew.progress,placed,'stationary grip cannot sew');
-move(input.hands[1].position.clone().add(new V(0,0,-.10)));assert.ok(sew.progress-placed>.28&&sew.progress-placed<.31);
-const at=sew.progress,zBefore=sew.position.z;move(input.hands[1].position.clone().add(new V(0,0,.05)));assert.ok(Math.abs(sew.position.z-zBefore-.05)<.001,'fabric follows a backward hand stroke without adding stitches');move(input.hands[1].position.clone().add(new V(0,0,-.05)));assert.ok(Math.abs(sew.progress-at)<1e-5,'backtracking/jitter cannot farm stitches');
+move(input.hands[1].position.clone().add(new V(0,0,-.10)));assert.ok(sew.progress-placed>.44&&sew.progress-placed<.47);
+const at=sew.progress,zBefore=sew.position.z;move(input.hands[1].position.clone().add(new V(0,0,.05)));assert.ok(Math.abs(sew.position.z-zBefore-.05*.34/.22)<.001,'fabric follows a backward hand stroke without adding stitches');move(input.hands[1].position.clone().add(new V(0,0,-.05)));assert.ok(Math.abs(sew.progress-at)<1e-5,'backtracking/jitter cannot farm stitches');
 input.hands[1].squeeze=0;tick();const released=sew.position.clone();move(input.hands[1].position.clone().add(new V(0,0,-.15)));assert.deepEqual(sew.position.toArray(),released.toArray());assert.equal(sew.progress,at);
 input.hands[1].position.copy(sew.position);tick();input.hands[1].squeeze=1;tick();move(input.hands[1].position.clone().add(new V(0,0,-.25)));assert.equal(sew.progress,1);
 sew.reset();input.hands[1]=hand(pile);tick();input.hands[1].squeeze=1;tick();move(new V(n.x+.04,n.y+.3,n.z-.1));assert.ok(sew.position.z>=n.z+.24,'lifted fabric stays in front of machine');
-input.valid=false;tick();assert.ok(Math.abs(sew.position.y-(n.y-.05))<1e-5,'dropped carry rests on the worktop');assert.equal(sew.position.z,n.z+.18);input.valid=true;tick();assert.equal(sew.held,null,'tracking loss requires release/re-grab');
+input.valid=false;tick();assert.ok(Math.abs(sew.position.y-n.y)<1e-5,'dropped carry rests on the worktop');assert.equal(sew.position.z,n.z+.18);input.valid=true;tick();assert.equal(sew.held,null,'tracking loss requires release/re-grab');
+sew.reset();input.valid=true;input.hands[1]=hand(pile);tick();input.hands[1].squeeze=1;tick();move(new V(n.x+.04,n.y,n.z+.16));move(input.hands[1].position.clone().add(new V(0,0,-.21)));input.hands[1].position.z-=.08;tick();assert.equal(sew.progress,1,'crossing the feed endpoint completes instead of dropping short');
 console.log('PASS physical sewing: proximity/edge-grip, carry, collision gate, motion-only feed, jitter, release/re-grab, tracking loss');
 function pose(drop=0,extended=true,origin=0,bodyHeight=1.65){
  const head=new V(0,1.52-drop,0),raw=bodyHeight+origin-drop;

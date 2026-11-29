@@ -131,13 +131,14 @@ const shadowBody = makePerson({
 let bodyStride = 0,
   bodySit = false;
 function updateShadowBody(dt, show) {
-  shadowBody.visible = show && player.eye > 0.55;
+  player.headWorld(head);
+  shadowBody.visible = show && (player.xr?head.y>.3:player.eye>.55);
   if (!shadowBody.visible) return;
   const p = player.dolly.position;
   player.headWorld(head); // in a headset you walk around inside your play space: the body follows your head
-  shadowBody.position.set(player.xr ? head.x : p.x, p.y, player.xr ? head.z : p.z);
+  shadowBody.position.set(player.xr ? head.x : p.x, player.xr?0:p.y, player.xr ? head.z : p.z);
   shadowBody.rotation.y = player.yaw + Math.PI; // the body faces where you face (not where you look up or down)
-  const sit = player.eye < 1.42;
+  const sit = player.xr?head.y<1.3:player.eye<1.42;
   if (sit) {
     // seated: the head stays where your eyes are, the hips just behind it at seat height
     if (!bodySit) {
@@ -204,6 +205,7 @@ let cur = 0,
   allBuilt = null;
 ctx.refreshColliders = () => {
   const active=spaces[cur];
+  player.setCollisionMode(active?.name==='nightmare'&&active.phase!=='collapse');
   player.colliders=active?active.getColliders():[];
   if(active?.name==='nightmare'&&spaces[4])player.colliders=[...player.colliders,...spaces[4].getColliders()];
 };
@@ -900,11 +902,17 @@ renderer.setAnimationLoop(() => {
   if (!spaces[0] || !post) return;
   const playing = mode === 'play';
   const inXR = renderer.xr.isPresenting;
+  if(playing||(inXR&&spaces[cur]?.name==='nightmare'))ctx.refreshColliders();
+  if(inXR){
+    // WebXRManager has sampled this frame; read it before gameplay or collision.
+    player.dolly.updateWorldMatrix(true,true);renderer.xr.updateCamera(camera);
+  }
   if (inXR && xrRig.blurred) {
     ctx.xrInput=null;
     if(spaces[cur]?.suspendXR)spaces[cur].suspendXR();
     try {
       xrRig.update(dt);
+      if(!exploring)player.constrainTrackedBody(dt);
     } catch (e) {
       /* see below */
     }
@@ -917,6 +925,7 @@ renderer.setAnimationLoop(() => {
     try {
       player.xrManipulating=playing&&physicalTask;
       xrRig.update(dt);
+      if(!exploring)player.constrainTrackedBody(dt);
       ctx.xrInput=xrRig.interactionPose();
     } catch (e) {
       ctx.xrInput=null;

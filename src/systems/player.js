@@ -1,6 +1,7 @@
 // Desktop first-person controller: pointer-lock mouse look, WASD, simple box collisions,
 // a child's light head-bob and breathing sway.
 import * as THREE from 'three';
+import { sweepBody } from './collision.mjs';
 import { damp } from '../world/builders.js';
 
 const OWN_STEPS = 0; // your own footstep volume: 0 = silent
@@ -40,6 +41,7 @@ export class Player {
     this.jogAllowed = false;
     this.speedScale = 1;
     this.noclip = false;
+    this.sceneCollision=false;this.bodyValid=false;this.body=new THREE.Vector3();this.trackedDistance=0;this.teleportVersion=0;
     addEventListener('keydown', (e) => {
       this.keys[e.code] = true;
       if (e.code === 'KeyQ') this.qHeld = true;
@@ -82,6 +84,7 @@ export class Player {
     if (document.pointerLockElement) document.exitPointerLock();
   }
   place(x, z, yaw, eye) {
+    this.resetCollisionAnchor();this.teleportVersion++;
     this.vel.set(0, 0);
     this.yaw = yaw;
     this.pitch = 0;
@@ -97,13 +100,37 @@ export class Player {
         const r = yaw - _e.y,
           c = this.camera.position;
         this.dolly.rotation.y = r;
-        const ox = c.x * Math.cos(r) + c.z * Math.sin(r),
-          oz = -c.x * Math.sin(r) + c.z * Math.cos(r);
+        const ox = (c.x * Math.cos(r) + c.z * Math.sin(r))*this.dolly.scale.x,
+          oz = (-c.x * Math.sin(r) + c.z * Math.cos(r))*this.dolly.scale.z;
         this.dolly.position.set(x - ox, this.dolly.position.y, z - oz);
       }
     } else this.dolly.position.set(x, 0, z);
     if (eye) this.eye = eye;
     this.apply(0);
+    if(this.sceneCollision&&(!this.xr||this.xrPoseOK)){
+      this.headWorld(this.body);this.body.x=x;this.body.z=z;this.bodyValid=true;
+    }
+  }
+  setCollisionMode(enabled){
+    if(this.sceneCollision===enabled)return;
+    this.sceneCollision=enabled;this.resetCollisionAnchor();
+    if(enabled){this.headWorld(this.body);if(!this.xr){this.body.x=this.dolly.position.x;this.body.z=this.dolly.position.z;}this.bodyValid=true;}
+  }
+  resetCollisionAnchor(){this.bodyValid=false;this.trackedDistance=0;}
+  collisionPosition(out){
+    if(this.sceneCollision&&this.bodyValid)return out.copy(this.body);
+    if(this.xr)return this.headWorld(out);
+    return out.set(this.dolly.position.x,this.eye,this.dolly.position.z);
+  }
+  constrainTrackedBody(dt=0){
+    if(!this.xr||!this.sceneCollision||this.noclip)return;
+    this.headWorld(_h);const before=this.bodyValid?this.body.clone():_h.clone();
+    const solved=sweepBody(before,{x:_h.x-before.x,z:_h.z-before.z},this.colliders,this.radius,this.bounds);
+    // Cancel only blocked horizontal tracking; keep physical height and rotation.
+    this.dolly.position.x+=solved.x-_h.x;this.dolly.position.z+=solved.z-_h.z;
+    this.dolly.updateWorldMatrix(true,true);
+    if(this.bodyValid){const distance=Math.hypot(solved.x-before.x,solved.z-before.z);this.trackedDistance+=distance;if(dt>0&&distance/dt>.3)this.moving=true;}
+    this.body.set(solved.x,_h.y,solved.z);this.bodyValid=true;
   }
   get running() {
     return (
@@ -178,7 +205,15 @@ export class Player {
     let nx = p.x + this.vel.x * dt,
       nz = p.z + this.vel.y * dt;
     const r = this.radius;
-    if (this.xr) {
+    if(this.sceneCollision&&!this.noclip){
+      if(this.xr)this.constrainTrackedBody(dt);
+      const start=this.xr?this.body:{x:p.x,z:p.z};
+      const solved=sweepBody(start,{x:this.vel.x*dt,z:this.vel.y*dt},this.colliders,r,this.bounds);
+      nx=p.x+solved.x-start.x;nz=p.z+solved.z-start.z;
+      if(Math.abs(solved.x-start.x-this.vel.x*dt)>1e-5)this.vel.x=0;
+      if(Math.abs(solved.z-start.z-this.vel.y*dt)>1e-5)this.vel.y=0;
+      this.body.set(solved.x,this.xr?this.body.y:this.eye,solved.z);this.bodyValid=true;
+    } else if (this.xr) {
       // VR: walls are tested where your head is (you may stand anywhere in your room). The stick never carries
       // you into a wall, but nothing ever pushes you: leaning over a table must not slide the world.
       this.camera.getWorldPosition(_h);
@@ -229,7 +264,8 @@ export class Player {
       nx = THREE.MathUtils.clamp(nx, this.bounds.minX, this.bounds.maxX);
       nz = THREE.MathUtils.clamp(nz, this.bounds.minZ, this.bounds.maxZ);
     }
-    const moved = Math.hypot(nx - p.x, nz - p.z);
+    const moved = Math.hypot(nx - p.x, nz - p.z)+this.trackedDistance;
+    this.trackedDistance=0;
     p.x = nx;
     p.z = nz;
     this.moving = moved / Math.max(dt, 1e-4) > 0.3;

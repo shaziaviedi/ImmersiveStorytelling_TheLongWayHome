@@ -1,106 +1,54 @@
-// Pursuers follow the player's own footsteps (a breadcrumb trail), so they always
-// take a valid path through the alleys without needing a navmesh.
+// Pursuers follow the resolved player's breadcrumbs through the established route.
 import * as THREE from 'three';
-
-const h = new THREE.Vector3();
-
+import {sweepBody,clearSegment} from './collision.mjs';
+const h=new THREE.Vector3();
 export class Pursuit {
-  constructor(player, figures) {
-    this.player = player;
-    this.figs = figures;
-    this.trail = [];
-    this.speed = 2.6;
-    this.active = false;
-    this.clock = 0;
-    this.idx = figures.map(() => 0);
-  }
-  start(gap = 7) {
-    this.player.headWorld(h);
-    this.trail = [new THREE.Vector3(h.x, 0, h.z)];
-    this.active = true;
-    this.figs.forEach((f, i) => {
-      this.idx[i] = 0;
-      f.visible = true;
-    });
-  }
-  // put the pursuers `gap` metres back along the trail from the player (for checkpoints)
-  rewind(gap) {
-    this.player.headWorld(h);
-    const p = new THREE.Vector3(h.x, 0, h.z);
-    // cut the trail back to where the player is now (after a checkpoint jump)
-    let bi = this.trail.length - 1,
-      bd = Infinity;
-    this.trail.forEach((q, i) => {
-      const d = q.distanceTo(p);
-      if (d < bd) {
-        bd = d;
-        bi = i;
-      }
-    });
-    this.trail.length = bi + 1;
-    this.trail.push(p);
-    let d = 0,
-      i = this.trail.length - 1;
-    while (i > 0 && d < gap) {
-      d += this.trail[i].distanceTo(this.trail[i - 1]);
-      i--;
-    }
-    this.figs.forEach((f, k) => {
-      const j = Math.max(0, i - k * 2);
-      f.position.copy(this.trail[j]);
-      this.idx[k] = j;
-    });
-  }
-  stop() {
-    this.active = false;
-  }
-
-  // returns distance from the nearest pursuer to the player
-  update(dt) {
-    this.player.headWorld(h);
-    const last = this.trail[this.trail.length - 1];
-    if (!last || last.distanceTo(new THREE.Vector3(h.x, 0, h.z)) > 0.4)
-      this.trail.push(new THREE.Vector3(h.x, 0, h.z));
-    if (this.trail.length > 4000) {
-      this.trail.splice(0, 1000);
-      this.idx = this.idx.map((i) => Math.max(0, i - 1000));
-    }
-    let best = 99;
-    this.clock += dt;
-    this.figs.forEach((f, k) => {
-      if (!this.active) {
-        f.userData.walk = Math.max(0, (f.userData.walk || 0) - dt * 3);
-        return;
-      }
-      // they bump and stumble in the narrow lanes: speed wobbles
-      const wobble =
-        0.82 + 0.18 * Math.sin(this.clock * 1.7 + k * 2.1) * Math.sin(this.clock * 0.6 + k);
-      let step = this.speed * (1 - k * 0.08) * wobble * dt;
-      while (step > 0) {
-        const target =
-          this.idx[k] + 1 < this.trail.length
-            ? this.trail[this.idx[k] + 1]
-            : new THREE.Vector3(h.x, 0, h.z);
-        const d = Math.hypot(target.x - f.position.x, target.z - f.position.z);
-        if (d <= step) {
-          f.position.x = target.x;
-          f.position.z = target.z;
-          step -= d;
-          if (this.idx[k] + 1 < this.trail.length) this.idx[k]++;
-          else break;
-        } else {
-          f.position.x += ((target.x - f.position.x) / d) * step;
-          f.position.z += ((target.z - f.position.z) / d) * step;
-          step = 0;
-        }
-      }
-      const dx = h.x - f.position.x,
-        dz = h.z - f.position.z;
-      f.rotation.y = Math.atan2(dx, dz); // figures face +z
-      f.userData.walk = 1;
-      f.userData.stride += this.speed * (1 - k * 0.08) * dt;
-      best = Math.min(best, Math.hypot(dx, dz));
-    });
-    return best;
-  }
+ constructor(player,figures){this.player=player;this.figs=figures;this.trail=[];this.speed=2.6;this.active=false;this.clock=0;this.idx=figures.map(()=>0);this.previousBody=null;this.captureDistance=Infinity;this.teleportVersion=-1;}
+ body(){return this.player.collisionPosition?this.player.collisionPosition(h):this.player.headWorld(h);}
+ start(){const p=this.body();this.trail=[new THREE.Vector3(p.x,0,p.z)];this.active=true;this.clock=0;this.previousBody=null;this.captureDistance=Infinity;this.idx=this.figs.map(()=>0);this.figs.forEach(f=>f.visible=true);}
+ rewind(gap){
+  const body=this.body(),p=new THREE.Vector3(body.x,0,body.z);
+  if(!this.trail.length)this.trail.push(p.clone());
+  // Keep only the route up to the checkpoint's closest point, not a stale future loop.
+  let best=Infinity,index=0,projection=this.trail[0].clone();
+  for(let i=0;i<this.trail.length;i++){const a=this.trail[i],b=this.trail[i+1]||a,delta=b.clone().sub(a),t=delta.lengthSq()?THREE.MathUtils.clamp(p.clone().sub(a).dot(delta)/delta.lengthSq(),0,1):0,q=a.clone().addScaledVector(delta,t),distance=q.distanceToSquared(p);if(distance<best){best=distance;index=i;projection=q;}}
+  this.trail=this.trail.slice(0,index+1);if(this.trail.at(-1).distanceTo(projection)>.001)this.trail.push(projection);if(this.trail.at(-1).distanceTo(p)>.001)this.trail.push(p);
+  this.figs.forEach((f,k)=>{let remaining=gap+k*.65,i=this.trail.length-1,point=this.trail[0].clone();
+   for(;i>0;i--){const a=this.trail[i],b=this.trail[i-1],length=a.distanceTo(b);if(remaining<=length){point=a.clone().lerp(b,remaining/Math.max(length,1e-9));break;}remaining-=length;}
+   f.position.copy(point);this.idx[k]=Math.max(0,i-1);f.userData.walk=0;
+  });
+  this.previousBody=p.clone();this.teleportVersion=this.player.teleportVersion;this.captureDistance=Infinity;
+ }
+ stop(){this.active=false;this.captureDistance=Infinity;}
+ clear(){this.stop();this.trail=[];this.idx=this.figs.map(()=>0);this.previousBody=null;this.clock=0;this.teleportVersion=-1;this.figs.forEach(f=>{f.visible=false;f.userData.walk=0;});}
+ canCapture(reach=.9){return this.active&&this.captureDistance<reach;}
+ update(dt){
+  const body=this.body(),current=new THREE.Vector3(body.x,0,body.z),last=this.trail.at(-1);
+  if(!last||last.distanceTo(current)>.08)this.trail.push(current.clone());
+  if(this.trail.length>4000){this.trail.splice(0,1000);this.idx=this.idx.map(i=>Math.max(0,i-1000));}
+  const oldBody=this.previousBody&&this.teleportVersion===this.player.teleportVersion?this.previousBody:current;
+  // Rising dream gates close behind the player; retain their existing pursuer
+  // pass-through behavior, but include them in the capture line-of-sight check.
+  const boxes=this.player.sceneCollision?(this.player.colliders||[]):[],structural=boxes.filter(b=>b.source!=='nightmare-scripted-gate');
+  let nearest=99;this.captureDistance=Infinity;this.clock+=dt;
+  this.figs.forEach((f,k)=>{
+   if(!this.active){f.userData.walk=Math.max(0,(f.userData.walk||0)-dt*3);return;}
+   const old=f.position.clone(),wobble=.82+.18*Math.sin(this.clock*1.7+k*2.1)*Math.sin(this.clock*.6+k);
+   let step=this.speed*(1-k*.08)*wobble*dt,iterations=0;
+   while(step>1e-7&&iterations++<this.trail.length+2){const hasNext=this.idx[k]+1<this.trail.length,target=hasNext?this.trail[this.idx[k]+1]:current,dx=target.x-f.position.x,dz=target.z-f.position.z,d=Math.hypot(dx,dz),amount=Math.min(d,step);
+    if(d<1e-7){if(hasNext){this.idx[k]++;continue;}break;}
+    const next=sweepBody(f.position,{x:dx/d*amount,z:dz/d*amount},structural,.22),travelled=Math.hypot(next.x-f.position.x,next.z-f.position.z);f.position.x=next.x;f.position.z=next.z;step-=amount;
+    if(Math.hypot(target.x-next.x,target.z-next.z)<.005&&hasNext)this.idx[k]++;else if(travelled<1e-6||d>amount)break;
+   }
+   const dx=current.x-f.position.x,dz=current.z-f.position.z;f.rotation.y=Math.atan2(dx,dz);const distance=Math.hypot(dx,dz);nearest=Math.min(nearest,distance);
+   const moved=Math.hypot(f.position.x-old.x,f.position.z-old.z);f.userData.walk=moved>1e-5?1:0;f.userData.stride=(f.userData.stride||0)+moved;
+   // Swept relative distance catches a rapid physical pass between frames. Solid
+   // geometry still separates figures on opposite sides of a wall.
+   const ax=old.x-oldBody.x,az=old.z-oldBody.z,bx=-dx-ax,bz=-dz-az,t=THREE.MathUtils.clamp(-(ax*bx+az*bz)/Math.max(1e-12,bx*bx+bz*bz),0,1),closest=Math.hypot(ax+bx*t,az+bz*t);
+   const playerPoint=oldBody.clone().lerp(current,t),figurePoint=old.clone().lerp(f.position,t);
+   if(clearSegment(figurePoint,playerPoint,boxes))this.captureDistance=Math.min(this.captureDistance,closest);
+   if(clearSegment(f.position,current,boxes))this.captureDistance=Math.min(this.captureDistance,distance);
+  });
+  this.previousBody=current;this.teleportVersion=this.player.teleportVersion;return nearest;
+ }
 }

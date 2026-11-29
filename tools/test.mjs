@@ -4,6 +4,13 @@ import { buildOptions } from './build-options.mjs';
 import { readCompleteFile } from './read-complete-file.mjs';
 
 const suites = {
+  'market-crowd': [['dev/market-crowd-test.mjs'],['dev/market-crowd-browser-test.mjs']],
+  'height-sewing': [['dev/xr-height-test.mjs'],['dev/physical-actions-test.mjs'],['dev/height-sewing-vr-test.mjs']],
+  'home-entry': [['dev/home-entry-test.mjs']],
+  'home-entry-vr': [['dev/home-entry-test.mjs','vr']],
+  'chase-collision': [['dev/collision-pursuit-test.mjs'],['dev/chase-collision-test.mjs']],
+  'chase-collision-vr': [['dev/chase-collision-test.mjs','vr']],
+  'chase-escape-vr': [['dev/chase-navigation-vr-test.mjs','live']],
   'city-boundaries': [['dev/city-boundaries-test.mjs']],
   'market-fixes': [['dev/market-navigation-test.mjs'],['dev/market-corrections-test.mjs']],
   story: [['dev/story-regression-test.mjs']],

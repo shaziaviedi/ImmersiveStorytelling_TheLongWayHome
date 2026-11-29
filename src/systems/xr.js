@@ -4,6 +4,7 @@
 // The page's own overlays (the black and white fades, the eyelids) are drawn inside the headset by a
 // "veil" around your eyes, so every blink and fade the desktop shows is seen in VR too.
 import * as THREE from 'three';
+import {XRHeight} from './physical/xr-height.mjs';
 import {layoutCard,INTRO_TIMING,playerText} from '../ui/presentation.mjs';
 
 // the veil: a small sphere around the eyes. It mirrors the page's fade (black or the warm white), the
@@ -226,10 +227,10 @@ export class XRRig {
     await this.renderer.xr.setSession(session);
     this.session = session;
     this.active = true;
+    this.height=new XRHeight();this.heightAwaitingStart=true;
     this.calib = 1;
     this.frames = 0;
     this.blurred = false;
-    this._lastEye = undefined;
     this.standingHeadY=undefined;
     this.bodyHeight=1.65;
     this.player.xrPostureLock=false;
@@ -295,6 +296,7 @@ export class XRRig {
         /* ignore */
       }
       this.bagCtl.setHolder(this.camera, false);
+      this.player.dolly.scale.setScalar(1);
       this.player.dolly.position.y = 0;
       this.player.dolly.rotation.y = 0; // the desktop view turns the camera, not the play space
       this.player.xrPending = null;
@@ -321,9 +323,16 @@ export class XRRig {
       });
     }
   }
+  _calibrateHeight(){
+    if(this.heightAwaitingStart||this.height?.ready)return;
+    const frame=this.renderer.xr.getFrame(),space=this.renderer.xr.getReferenceSpace(),y=this.camera.position.y;
+    if(!frame||!space||!frame.getViewerPose(space)||(this.refSpace!=='local'&&y<=.3))return;
+    this.height.calibrate(y,this.refSpace);this.height.apply(this.player.dolly);
+    this.standingHeadY=this.height.standing;this.bodyHeight=this.height.stature;this.calib=0;
+  }
   recalibrate() {
-    if (this.player.xrPostureLock) return;
-    this.calib = 1;
+    // Thumbstick presses must not reinterpret a crouch as the player's stature.
+    if(!this.height?.ready)this.calib=1;
   }
   interactionPose() {
     const p=this.player,frame=this.renderer.xr.getFrame(),space=this.renderer.xr.getReferenceSpace();
@@ -333,7 +342,7 @@ export class XRRig {
     const head=this.camera.getWorldPosition(new THREE.Vector3()),forward=this.camera.getWorldDirection(new THREE.Vector3());
     forward.y=0;if(forward.lengthSq()<1e-4)forward.set(-Math.sin(p.yaw),0,-Math.cos(p.yaw));forward.normalize();
     return {valid,head,headLocal:this.camera.position.clone(),standingHeadY:this.standingHeadY,
-      bodyHeight:this.bodyHeight||1.65,forward,right:new THREE.Vector3(-forward.z,0,forward.x),
+      bodyHeight:this.bodyHeight||1.65,trackingScale:this.height?.scale||1,forward,right:new THREE.Vector3(-forward.z,0,forward.x),
       hands:this.hand.map(i=>{const g=this.grip[i],c=this.ctrl[i],s=this.state[i];return {
         tracked:valid&&!!c.userData.gp&&g.visible&&c.visible,
         position:new THREE.Vector3(0,-.01,.06).applyMatrix4(g.matrixWorld),
@@ -346,6 +355,7 @@ export class XRRig {
     this.endBoard.visible=true;this.board.visible=false;this.instructionBoard.visible=false;
   }
   finishPrologue(){
+    this.heightAwaitingStart=false;this._calibrateHeight();
     this.endMode=false;this.endReady=false;this.endKind=null;this.prologueLeaving=false;
     this.endBoard.visible=false;this.board.visible=true;this.instructionBoard.visible=true;this.lastCap='';
   }
@@ -398,7 +408,7 @@ export class XRRig {
       st.trigger = b[0] ? b[0].value : 0;
       st.squeeze = b[1] ? b[1].value : 0;
       st.stick = ax.length >= 4 ? [ax[2] || 0, ax[3] || 0] : [ax[0] || 0, ax[1] || 0];
-      // press a thumbstick: set your height again (if you sat down or stood up)
+      // A thumbstick press may finish initial calibration, never rebase a live crouch.
       const sb = !!(b[3] && b[3].pressed);
       if (sb && !st.stickBtn) this.recalibrate();
       st.stickBtn = sb;
@@ -407,19 +417,14 @@ export class XRRig {
       this.hands.xr.squeeze = [this.state[this.hand[0]].squeeze, this.state[this.hand[1]].squeeze];
       this.hands.xr.trigger = [this.state[this.hand[0]].trigger, this.state[this.hand[1]].trigger];
     }
-    // child height: place the floor so your eyes are where the child's are (re-done when the child stands up)
-    const headY = this.camera.position.y;
-    const posed = this.frames > 2 && (this.refSpace === 'local' || headY > 0.3);
-    if (Math.abs(this._lastEye - pl.eye) > 0.02) {
-      this.calib = 1;
-    }
-    if (this.calib > 0 && posed) {
-      pl.dolly.position.y = pl.eye - headY;
-      this.calib = 0;
-      this._lastEye = pl.eye;
-      if(pl.eye>=1.45&&!pl.xrPostureLock){this.standingHeadY=headY;this.bodyHeight=headY>1&&headY<2.3?headY:1.65;}
-    }
-    if(pl.xrRecalibrate&&!pl.xrPostureLock){this.calib=1;pl.xrRecalibrate=false;}
+    const headY=this.camera.position.y;
+    const xrFrame=this.renderer.xr.getFrame(),reference=this.renderer.xr.getReferenceSpace();
+    const tracked=!!(xrFrame&&reference&&xrFrame.getViewerPose(reference));
+    if(tracked&&this.frames>2)this._calibrateHeight();
+    const posed=tracked&&this.height.ready&&this.frames>2&&(this.refSpace==='local'||headY>.3);
+    // Scene eye animations and accessible begging never rebase an already
+    // calibrated tracking space. Sitting/standing remain physical movements.
+    pl.xrRecalibrate=false;
     // the first real head pose: put you where the story placed you, facing the way it wants
     if (posed && !pl.xrPoseOK) {
       pl.xrPoseOK = true;

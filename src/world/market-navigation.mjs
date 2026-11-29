@@ -22,5 +22,5 @@ export function marketNavigation(obstacles,{minX=22.2,maxX=39.8,minZ=-2.5,maxZ=1
   if(!found)throw Error('Disconnected market pedestrian route');const ids=[b.id];while(ids[0]!==a.id)ids.unshift(prev.get(ids[0]));const path=ids.map(i=>points[i]),smooth=[path[0]];
   for(let i=0;i<path.length-1;){let j=path.length-1;while(j>i+1&&!segment(path[i],path[j]))j--;smooth.push(path[j]);i=j;}return smooth;
  }
- return{boxes,clear,segment,project,route,freeCells:free.length,radius};
+ return{boxes,clear,segment,project,route,cells:free,freeCells:free.length,radius};
 }

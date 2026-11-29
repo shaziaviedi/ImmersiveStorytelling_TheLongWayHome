@@ -37,6 +37,7 @@ const TXp = COLS[0],
   TZp = ROWS[0];
 const TABLE_H = 1.0;
 const HEAD_X = -0.17; // the player's machine head sits nearer the table's left edge
+const VR_SEAT = {x:TXp+HEAD_X-.48,z:TZp+.45};
 const SEAT = { x: TXp + HEAD_X - 0.2, z: TZp + 0.82 }; // sit square to the needle, not behind the machine head
 const WIN = { z0: 0.7, z1: 3.1, y0: 1.25, y1: 2.65 };
 const DOOR = { z0: 3.2, z1: 4.6, h: 2.6 };
@@ -1863,7 +1864,7 @@ export function buildSweatshop(ctx) {
   }
   function start() {
     reset();
-    player.place(SEAT.x, SEAT.z, 0, 1.3);
+    player.place(player.xr?VR_SEAT.x:SEAT.x,player.xr?VR_SEAT.z:SEAT.z,0,player.xr?1.52:1.3);
     startSounds();
     setPhase('intro');
   }
@@ -2481,7 +2482,7 @@ export function buildSweatshop(ctx) {
     root,
     ready,
     get referenceData() { return referenceData; },
-    anchors:{playerMachine,leftPile,rightPile,piece,doorPivot,foreman,seat:SEAT,needle:NEEDLE,foldCloth},
+    anchors:{vrSeat:VR_SEAT,playerMachine,leftPile,rightPile,piece,doorPivot,foreman,seat:SEAT,needle:NEEDLE,foldCloth},
     update,
     start,
     stop,

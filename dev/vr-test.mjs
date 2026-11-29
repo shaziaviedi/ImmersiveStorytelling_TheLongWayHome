@@ -204,7 +204,7 @@ ok(
   Math.abs(Math.abs(s.rotY - r0) - Math.PI / 6) < 0.01,
   'right stick snap-turns 30° (' + (s.rotY - r0).toFixed(3) + ')',
 );
-// height: sit down in the real room, press a thumbstick, the eyes are back at the child's height
+// A seated thumbstick press preserves the calibrated floor/stature; standing restores child height.
 await p.evaluate(() => {
   window.__xrdev.position.y = 1.1;
 });
@@ -214,7 +214,12 @@ await p.waitForTimeout(800);
 await p.evaluate(() => window.__btn('left', 'thumbstick', 0));
 await p.waitForTimeout(800);
 s = await S();
-ok(Math.abs(s.head[1] - 1.52) < 0.05, 'thumbstick press resets the height (' + s.head[1] + ')');
+const childScale=await p.evaluate(()=>window.__tlwh.player.dolly.scale.y);
+ok(Math.abs(s.head[1]-1.1*childScale)<.05,'thumbstick cannot promote a seated pose to standing height');
+await p.evaluate(()=>{window.__xrdev.position.y=1.62;});
+await p.waitForTimeout(800);
+s=await S();
+ok(Math.abs(s.head[1]-1.52)<.05,'standing restores child perspective without recalibration');
 // take the bag, squeeze a grip to look inside
 for (let i = 0; i < 20; i++) {
   const ph = await p.evaluate(() => {

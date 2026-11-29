@@ -1,5 +1,5 @@
 import { CHASE_ROUTE, CHASE_BLOCKS, CHASE_LAYOUT_REVISION } from '../config/chase-layout.mjs';
-import { HOME, atHomeApproach } from '../config/home-layout.js';
+import { HOME, atHomeApproach, atHomeArrival } from '../config/home-layout.js';
 // Chase scene: route checkpoints and pursuit, plus the edition-specific nightmare beats.
 // Normal uses the scripted lanes; Extra adds looping, hiding, and the transition into the void.
 import * as THREE from 'three';
@@ -616,8 +616,8 @@ export function buildNightmare(ctx) {
       k: 0,
       col:
         c.axis === 'x'
-          ? { minX: cx - 0.3, maxX: cx + 0.3, minZ: cz - w / 2, maxZ: cz + w / 2 }
-          : { minX: cx - w / 2 - 0.2, maxX: cx + w / 2 + 0.2, minZ: cz - 0.3, maxZ: cz + 0.3 },
+          ? { minX: cx - 0.3, maxX: cx + 0.3, minZ: cz - w / 2, maxZ: cz + w / 2,source:'nightmare-scripted-gate' }
+          : { minX: cx - w / 2 - 0.2, maxX: cx + w / 2 + 0.2, minZ: cz - 0.3, maxZ: cz + 0.3,source:'nightmare-scripted-gate' },
     };
   });
 
@@ -649,15 +649,16 @@ export function buildNightmare(ctx) {
     tmp = new THREE.Vector3();
   const hint = (t, s = 5) => ui.hint(t, s),
     thought = (t, s) => ui.thought(t, s);
-  const lanes = buildLanes(ctx, root, thought, () => {
-    if (!S.ended && !extra() && atHomeApproach(player.headWorld(new THREE.Vector3()))) {
-      S.ended = true;
-      pursuit.stop();
-      thread.set(null);
-      setPhase('done');
-      onEndFn && onEndFn('home');
-    }
-  }); // Normal edition: doors, hands, sky, windows, the last door
+  const lanes = buildLanes(ctx, root, thought, () => tryHomeArrival());
+  function tryHomeArrival(){
+    if(extra()||S.phase!=='chase'||S.ended||lanes.doorShut||!atHomeArrival(player.collisionPosition(tmp)))return false;
+    S.ended=true;S.captureGrace=0;S.hide='none';S.inLoop=false;S.sidestep=false;
+    setPhase('done');pursuit.clear();lanes.kill();walker.visible=false;
+    player.vel.set(0,0);player.xrMove.set(0,0,0);player.canMove=false;
+    bagCtl.hugMode=false;thread.set(null);ctx.interactor.release();
+    audio.stopAll(sounds);sounds=[];snd={};bagLight.intensity=redLight.intensity=chaseLight.intensity=0;
+    onEndFn&&onEndFn('home');return true;
+  }
   {
     // buildings that carry a door, a hand or a window keep still in the Normal edition (nothing comes apart)
     const bb = new THREE.Box3(),
@@ -693,6 +694,7 @@ export function buildNightmare(ctx) {
       t: 0,
       warp: 0,
       cp: 0,
+      captureCount:0,captureGrace:0,caughtCheckpoint:0,
       stamina: 1,
       tired: false,
       flash: 0,
@@ -788,7 +790,7 @@ export function buildNightmare(ctx) {
     S.carry = ctx.carryFear || 0;
     ctx.carryFear = 0;
     S.nextFlash = 2.5;
-    pursuit.speed = 2.1;
+    pursuit.speed = 2.5;
     pursuit.active = true;
     pursuit.rewind(7);
     police.forEach((p) => {
@@ -800,6 +802,7 @@ export function buildNightmare(ctx) {
     ui.subtitle('Police: "Ruko! Stop right there!"', 2.5);
   }
   function stop() {
+    const completed=S.ended&&S.phase==='done';
     audio.stopAll(sounds);
     sounds = [];
     snd = {};
@@ -813,12 +816,17 @@ export function buildNightmare(ctx) {
     player.speedScale = 1;
     player.canRun = true;
     bagCtl.hugMode = false;
-    reset(); // the city settles back (risen blocks, the white sphere) so nothing of it shows from the house
+    reset(); // settle visual effects without losing a completed chase
+    if(completed){S.ended=true;S.phase='done';}
   }
   function blink(secs = 0.35) {
     S.blink = secs;
   }
   function caught() {
+    if(S.phase!=='chase'||S.ended||S.captureGrace>0)return;
+    S.captureCount++;S.caughtCheckpoint=S.cp;
+    S.hide='none';S.sidestep=false;walker.visible=false;bagCtl.hugMode=false;
+    player.canMove=false;player.vel.set(0,0);player.xrMove.set(0,0,0);ctx.interactor.release();
     lanes.onCaught();
     setPhase('caught');
     ui.fade(true);
@@ -836,9 +844,12 @@ export function buildNightmare(ctx) {
     }
     if (S.phase === 'idle' || S.phase === 'done' || !active) return;
     S.t += dt;
-    player.headWorld(head);
+    player.collisionPosition(head);
+    // Escape wins over capture on the very frame the body reaches the open door.
+    if(tryHomeArrival())return;
+    S.captureGrace=Math.max(0,S.captureGrace-dt);
     const seg = progress(head.x, head.z);
-    if (seg > S.cp) {
+    if (S.phase==='chase'&&seg > S.cp) {
       S.cp = seg;
       closers.forEach((c) => {
         if (c.at === seg && c.k === 0) {
@@ -893,7 +904,8 @@ export function buildNightmare(ctx) {
     // pursuers (paused inside the loop and while something else hunts you)
     const chasing = S.phase === 'chase' && !S.inLoop && S.hide !== 'coming';
     pursuit.active = chasing;
-    pursuit.speed = moving ? 2.1 : 2.7;
+    pursuit.speed = moving ? 2.5 : 2.7;
+    if(!extra()&&seg===4&&head.x>79.2)pursuit.speed=Math.min(pursuit.speed,lanes.safe ? .6 : 1.25);
     const d = chasing
       ? pursuit.update(dt)
       : S.hide === 'coming'
@@ -1100,6 +1112,7 @@ export function buildNightmare(ctx) {
       if (head.z > LOOP.trigger && S.loops < 2) {
         // the lane starts again (a stumble covers the jump; the street repeats exactly every 8 m)
         player.dolly.position.z -= LOOP.period;
+        player.resetCollisionAnchor();
         S.loops++;
         blink(0.35);
         audio.oneShot('heartbeat', { volume: 0.9 });
@@ -1203,14 +1216,7 @@ export function buildNightmare(ctx) {
 
     switch (S.phase) {
       case 'chase':
-        if (d < 0.9 && chasing && !lanes.safe && !ctx.noCatch) caught(); // (ctx.noCatch: automated route tests only)
-        if (!extra() && lanes.opened && !S.ended && atHomeApproach(head)) {
-          S.ended = true;
-          pursuit.stop();
-          thread.set(null);
-          setPhase('done');
-          onEndFn && onEndFn('home');
-        } // Normal: the door opens — home
+        if (chasing && pursuit.canCapture(.9) && !lanes.safe && !ctx.noCatch) caught(); // (ctx.noCatch: automated route tests only)
         if (head.x > HOME_DOOR.x - 1.1 && atHomeApproach(head) && !S.ended) {
           if (extra() && S.hide === 'passed') {
             setPhase('collapse');
@@ -1220,9 +1226,12 @@ export function buildNightmare(ctx) {
         break;
       case 'caught':
         if (S.t > 0.9 && S.t - dt <= 0.9) {
-          const c = CHECKPOINTS[S.cp];
+          S.cp=S.caughtCheckpoint;const c = CHECKPOINTS[S.cp];
           player.place(c.x, c.z, c.yaw, player.eye);
-          pursuit.rewind(8);
+          // Authoritative route prefix remains valid even after repeated captures
+          // or a short/trimmed breadcrumb history.
+          pursuit.trail=[new THREE.Vector3(33,0,3),new THREE.Vector3(37,0,6),new THREE.Vector3(39.5,0,8.3),new THREE.Vector3(41.2,0,8.3),...CORNERS.slice(0,S.cp).map(p=>p.clone()),new THREE.Vector3(c.x,0,c.z)];
+          pursuit.rewind(8);S.captureGrace=1.5;player.speedScale=1;
           S.stamina = 1;
           S.tired = false;
           if (S.cp === 3) {
@@ -1235,6 +1244,7 @@ export function buildNightmare(ctx) {
         }
         if (S.t > 1.2) {
           ui.fade(false);
+          player.canMove=true;lanes.S.alive=lanes.S.on;
           setPhase('chase');
           thought('No. Again. Run.', 2.5);
         }

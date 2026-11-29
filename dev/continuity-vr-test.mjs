@@ -14,7 +14,7 @@ try{
   const initial=await page.evaluate(async edition=>{
    const w=window.__tlwh;w.setExplore(true);w.ctx.edition=edition;w.bagCtl.resetContents();await w.goTo('street');const s=w.world,f=w.ctx.foodItem;
    w.player.place(31,-.8,0,1.52);s.S.phase='toSteal';w.interactor.targets.find(t=>t.label==='Take it'&&t.enabled()).onPress();s.update(.51,0,true);
-   return{uuid:f.object.uuid,scale:f.object.scale.toArray(),materials:f.materials.map(m=>m.uuid)};
+   return{uuid:f.object.uuid,scale:f.object.getWorldScale(new (w.camera.position.constructor)()).toArray(),materials:f.materials.map(m=>m.uuid)};
   },edition);await vrFrame(page,4);
   assert.equal(await page.evaluate(()=>{const w=window.__tlwh;return w.ctx.foodItem.object.parent===w.hands.xr.grips[0];}),true,'food rides left tracked grip');
   await page.evaluate(()=>{const c=window.__xrdev.controllers.left;c.quaternion.set(0,0,.3826834,.9238795);});await vrFrame(page,3);
@@ -36,8 +36,8 @@ try{
   await page.evaluate(()=>{const w=window.__tlwh;for(let i=0;i<10;i++)w.world.update(.1,i*.1,true);});
   const rigAfter=await page.evaluate(()=>window.__tlwh.player.dolly.position.toArray());
   assert.ok(rigBefore.every((value,i)=>Math.abs(value-rigAfter[i])<.001),'physical food placement must not run desktop rig movement');
-  const result=await page.evaluate(()=>{const w=window.__tlwh,f=w.ctx.foodItem,m=w.world.anchors.meal;return{uuid:f.object.uuid,state:f.state,table:f.object.parent===m,count:m.children.length,local:f.object.position.toArray(),scale:f.object.scale.toArray(),materials:f.materials.map(m=>m.uuid),bagProxy:w.bagCtl.bag.userData.food.visible};});
-  assert.equal(result.uuid,initial.uuid);assert.equal(result.state,'placed');assert.equal(result.table,true);assert.equal(result.count,1);assert.deepEqual(result.local,[0,0,0]);assert.deepEqual(result.scale,initial.scale);assert.deepEqual(result.materials,initial.materials);assert.equal(result.bagProxy,false);
+  const result=await page.evaluate(()=>{const w=window.__tlwh,f=w.ctx.foodItem,m=w.world.anchors.meal;return{uuid:f.object.uuid,state:f.state,table:f.object.parent===m,count:m.children.length,local:f.object.position.toArray(),scale:f.object.getWorldScale(new (w.camera.position.constructor)()).toArray(),materials:f.materials.map(m=>m.uuid),bagProxy:w.bagCtl.bag.userData.food.visible};});
+  assert.equal(result.uuid,initial.uuid);assert.equal(result.state,'placed');assert.equal(result.table,true);assert.equal(result.count,1);assert.deepEqual(result.local,[0,0,0]);assert.ok(result.scale.every((v,i)=>Math.abs(v-initial.scale[i])<1e-6));assert.deepEqual(result.materials,initial.materials);assert.equal(result.bagProxy,false);
   console.log('PASS Quest',edition,'same food through theft/chase/Home, left controller attachment, level plate, rejected remote inputs, physical grip-release placement, no duplicate');
  }
  await page.evaluate(()=>window.__tlwh.renderer.xr.getSession().end());await page.waitForFunction(()=>!window.__tlwh.player.xr);assert.deepEqual(errors,[]);

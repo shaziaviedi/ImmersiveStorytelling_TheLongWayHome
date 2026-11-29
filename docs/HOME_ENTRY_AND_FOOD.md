@@ -1,0 +1,16 @@
+# House arrival and food placement
+
+Normal-edition arrival uses the resolved XR/desktop collision body's X/Z position, with no height requirement. Once the existing three-knock door opens, the entrance zone includes a 1.6 m approach and the full interior. Walking past the old narrow approach window no longer loses the transition. Arrival is evaluated before pursuit/capture, commits completion once and clears breadcrumbs, capture history, pursuit motion, pending knock callbacks and chase audio/light effects. Home also clears the shared pursuit on direct selection and keeps pursuers hidden. The existing interior spawn/orientation and food/inventory state are retained. Extra keeps its existing nightmare/void story sequence.
+
+Food remains the same single realistic plate instance attached to the logical left tracked grip. Placement samples its current controller-driven world position, rather than requiring the controller to match an unrelated point. The target is the real imported table's bounds and surface centre. Release is accepted across the tabletop plus a 16 cm edge margin, from 18 cm below the surface to the greater of 70 cm above it or 20 cm below the child's eye height. This permits a comfortable standing hand position above the low source table. The original table, player height and room arrangement are unchanged.
+
+A warm ring on the tabletop and a separate instruction indicate readiness. Hold and release the left grip over the table to place. A valid release is supported during arrival as well as the explicit table objective, so early placement does not silently fail. A release elsewhere keeps the item carried; lost tracking does not count as a release. The same object snaps to the centre, 12 mm above the actual surface, is removed from the hand, and starts the existing giving sequence once. Subsequent animation callbacks cannot duplicate it. Desktop retains its existing click-and-handoff interaction.
+
+Repeatable checks:
+
+- `node tools/test.mjs home-entry home-entry-vr`: entrance/interior arrival, escape priority, pursuit/capture cleanup, spawn, food persistence, desktop handoff, standing off-centre grip release, readiness feedback, surface alignment and duplicate prevention.
+- `node tools/test.mjs chase-escape-vr continuity continuity-vr story`: full live XR chase/door transition, shared mesh/material identity and physical food placement, Normal/Extra story regression.
+
+Validation passed: build/diff checks, desktop entry/handoff, the live emulated XR chase and three-knock transition, arrival from either side of the doorway with varied tracked heights, and pursuit/capture cleanup. Normal/Extra food-continuity and full story regressions passed. Standing placement was tested beside the table with the plate at 1.05 m, within 0.85 m of the tracked head; it snapped to the real surface at about 0.40 m without moving the rig or changing eye height. Mesh/material identities were preserved and only one food instance remained. The rendered readiness cue and instruction were inspected.
+
+XR checks use IWER Quest emulation, not a physical headset. Retest standing controller reach, grip release, doorway crossing at different tracking origins, comfort and feedback readability on Meta Quest hardware.

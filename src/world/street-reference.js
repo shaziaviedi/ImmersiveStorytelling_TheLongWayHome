@@ -97,6 +97,8 @@ export async function loadStreetReference(root, {food,tailor,parcel,heap,carton,
   for(const o of objects){const b=bounds(o);if(b.max.y-b.min.y>0.3&&(b.max.z<-2.5||b.min.z>9.7||b.max.x<23.4||b.min.x>38.2))addBox(b,o.userData.sourceName||o.name);}
   const npcObstacles=colliders.map(b=>({...b}));
   for(const name of ['Stall_Food','Stall_Tailor','Stall_Chai','VegetableMat']){const b=bounds(find(name));npcObstacles.push({minX:b.min.x,maxX:b.max.x,minZ:b.min.z,maxZ:b.max.z,source:name});}
-  for(const o of objects){const b=bounds(o);if(b.max.y-b.min.y>.25)npcObstacles.push({minX:b.min.x,maxX:b.max.x,minZ:b.min.z,maxZ:b.max.z,source:o.userData.sourceName||o.name});}
+  // Hidden source laundry spans the entire plaza; overhead decorations do not
+  // have a ground footprint. Treat only visible, body-height props as solids.
+  for(const o of objects){const b=bounds(o);if(o.visible!==false&&b.min.y<1.75&&b.max.y-b.min.y>.25)npcObstacles.push({minX:b.min.x,maxX:b.max.x,minZ:b.min.z,maxZ:b.max.z,source:o.userData.sourceName||o.name});}
   return {reference,lane,find,colliders,npcObstacles,rotiSign,scrapPile,sourceFood,parcelMaterial:{set emissiveIntensity(value){foodItem.highlight(value);}},materialCompatibility:compatibility,scrapParts:selected,sourceMeshCount:gltf.parser.json.meshes.length,dressing};
 }

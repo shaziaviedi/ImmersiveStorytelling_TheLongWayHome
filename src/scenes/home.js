@@ -26,6 +26,9 @@ export function buildHome(ctx) {
   table.position.set(...homePoint(1.8433, 0, -6.042)); root.add(table);
   const meal = new THREE.Group(); meal.visible = false; table.add(meal);
   meal.name='home-food-placement';
+  let tabletop=null;
+  const placementCue=new THREE.Mesh(new THREE.RingGeometry(.2,.235,48),new THREE.MeshBasicMaterial({color:0xe6c686,transparent:true,opacity:.65,depthWrite:false,side:THREE.DoubleSide}));
+  placementCue.name='food-placement-ready';placementCue.rotation.x=-Math.PI/2;placementCue.visible=false;root.add(placementCue);
   const mat = proxy('brother-mat', 1.6, 0.9, homePoint(-0.227, 0.02, -6.166));
   const myMat = proxy('player-mat', 1.6, 0.9, homePoint(0.5875, 0.02, -5.589));
   const sib = makePerson({
@@ -143,7 +146,10 @@ export function buildHome(ctx) {
       const floor = new THREE.Mesh(new THREE.PlaneGeometry(x1-x0,z1-z0),floorMat);
       floor.name='home-floor-backing'; floor.rotation.x=-Math.PI/2; floor.position.set((x0+x1)/2,-0.004,(z0+z1)/2); floor.receiveShadow=true; root.add(floor);
       // The reference material is recovered; every physical wall is visible from both sides.
-      meal.position.set(0,tb.max.y+0.008,0);
+      const surface=tb.getCenter(new THREE.Vector3());surface.y=tb.max.y+.012;
+      meal.position.copy(table.worldToLocal(surface.clone()));
+      tabletop={minX:tb.min.x,maxX:tb.max.x,minZ:tb.min.z,maxZ:tb.max.z,y:surface.y};
+      placementCue.position.copy(surface).y+=.004;
       await ctx.foodItem.ready;
       const motherBox=box(mother);colliders.push({minX:motherBox.min.x,maxX:motherBox.max.x,minZ:motherBox.min.z,maxZ:motherBox.max.z,source:'mother'});
       ctx.homeDoorVisual=doorPivot;
@@ -161,8 +167,8 @@ export function buildHome(ctx) {
     label: 'Put the food down',
     enabled: () => S.phase === 'toTable',
     onPress: () => {
-      if(!player.xr || (ctx.xrInput?.valid&&ctx.xrInput.hands[0]?.tracked&&ctx.foodItem.near(meal))){if(player.xr){meal.visible=true;ctx.foodItem.place(meal);bagCtl.setContents({food:false});}setPhase('giving');}
-      else hint('Bring the plate over the table, then release your left grip',5);
+      if(!player.xr)setPhase('giving');
+      else hint('Bring the plate over the table, hold your left grip, then release it',5);
     },
     maxDist: 2.6,
   });
@@ -213,7 +219,7 @@ export function buildHome(ctx) {
   const eyelids = document.getElementById('eyelids');
   const hint = (t, s = 5) => ui.hint(t, s);
   function setPhase(p) {
-    if(S.phase!==p)ui.clearGuidance();
+    if(S.phase!==p){ui.clearGuidance();S.foodReady=false;placementCue.visible=false;}
     S.phase = p;
     S.t = 0;
     S.idle = 0;
@@ -226,7 +232,7 @@ export function buildHome(ctx) {
   function reset() {
     Object.assign(S, {
       phase: 'idle',
-      foodGripHeld:false,
+      foodGripHeld:false,foodReady:false,
       xrClose:false,
       t: 0,
       idle: 0,
@@ -237,7 +243,7 @@ export function buildHome(ctx) {
       calmT: 0,
       enterFade: undefined,
     });
-    meal.visible = false;
+    meal.visible = false;placementCue.visible=false;
     doorPivot.visible = true;
     ctx.homeDoorAngle = 0;
     lampL.intensity = 0;
@@ -253,6 +259,9 @@ export function buildHome(ctx) {
   }
   let fadeBlack = 0;
   function start() {
+    // Home is terminal for the shared chase system, including direct scene selection.
+    ctx.pursuit.clear();ctx.police.forEach(p=>{p.visible=false;p.userData.walk=0;});
+    player.jogAllowed=false;bagCtl.hugMode=false;thread.set(null);
     reset();
     startSounds();
     if (extra()) {
@@ -282,6 +291,7 @@ export function buildHome(ctx) {
     ui.fade(true);
     setTimeout(() => ui.fade(false), 450);
     player.place(x0 + 0.9, (dz0 + dz1) / 2, -Math.PI / 2, 1.52);
+    player.canMove=false;
     ctx.police.forEach((p) => {
       p.visible = false;
     });
@@ -295,7 +305,7 @@ export function buildHome(ctx) {
     setPhase('arrive');
   }
   function stop() {
-    S.xrClose=false;S.foodGripHeld=false;S.holdC=0;
+    S.xrClose=false;S.foodGripHeld=false;S.foodReady=false;placementCue.visible=false;S.holdC=0;
     audio.stopAll(sounds);
     sounds = [];
     snd = {};
@@ -321,6 +331,7 @@ export function buildHome(ctx) {
     else mother.rotation.y += Math.sin(t * 0.7) * 0.0008;
     doorPivot.rotation.y = ctx.homeDoorAngle || 0;
     if (S.phase === 'idle' || S.phase === 'done' || !active) return;
+    ctx.police.forEach(p=>{p.visible=false;});
     S.t += dt;
     S.idle += dt;
     const entering = S.enter;
@@ -359,15 +370,22 @@ export function buildHome(ctx) {
     }
     if (snd.bgm && S.relief != null) snd.bgm.setVolume(0.12 + 0.12 * (S.relief || 0));
 
-    if(player.xr&&S.phase==='toTable'){
-      const hand=ctx.xrInput?.hands[0];
-      if(ctx.xrInput?.valid&&hand?.tracked){
+    placementCue.visible=false;
+    if(player.xr&&['arrive','toTable'].includes(S.phase)){
+      const hand=ctx.xrInput?.hands[0],valid=ctx.xrInput?.valid&&hand?.tracked;
+      if(valid&&ctx.foodItem.state==='carried'){
+        // Refresh the actual controller-attached plate before evaluating its release.
+        ctx.foodItem.update();
         if(hand.squeeze>.6)S.foodGripHeld=true;
-        if(S.foodGripHeld&&hand.squeeze<.25&&ctx.foodItem.near(meal)){
-          meal.visible=true;ctx.foodItem.place(meal);bagCtl.setContents({food:false});setPhase('giving');return;
+        const near=ctx.foodItem.near(meal,tabletop);
+        placementCue.visible=near;
+        const ready=near?(S.foodGripHeld?'release':'grip'):false;
+        if(ready!==S.foodReady){S.foodReady=ready;hint(ready==='release'?'Release your left grip to place the food':ready==='grip'?'Hold then release your left grip to place the food':'Bring the plate over the table, then release your left grip',6);}
+        if(S.foodGripHeld&&hand.squeeze<.25&&near&&ctx.foodItem.place(meal)){
+          meal.visible=true;bagCtl.setContents({food:false});S.foodGripHeld=false;S.foodReady=false;placementCue.visible=false;setPhase('giving');return;
         }
         if(hand.squeeze<.25)S.foodGripHeld=false;
-      }else S.foodGripHeld=false;
+      }else{if(S.foodReady)hint('Bring the plate over the table, then release your left grip',6);S.foodGripHeld=false;S.foodReady=false;}
     }
     switch (S.phase) {
       // ---------- Extra edition ----------
@@ -569,7 +587,8 @@ export function buildHome(ctx) {
     ready,
     assetStatus,
     get referenceData() { return referenceData; },
-    anchors: { table, meal, mat, myMat, mother, chulha },
+    anchors: { table, meal, mat, myMat, mother, chulha, placementCue },
+    get placementSurface(){return tabletop;},
     doorCollider,
     get gltfSource() {
       return gltfSource;

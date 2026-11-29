@@ -14,3 +14,11 @@ export function atHomeApproach(point){
   const z=(HOME.door.z0+HOME.door.z1)/2;
   return point.x>=HOME.x0-2.5&&point.x<=HOME.x0+.35&&Math.abs(point.z-z)<1.1;
 }
+
+// The open entrance accepts the body on its approach or anywhere inside Home.
+// No height check: crouching or a different XR floor origin cannot miss arrival.
+export function atHomeArrival(point){
+  const inside=point.x>=HOME.x0&&point.x<=HOME.x1&&point.z>=HOME.z0&&point.z<=HOME.z1;
+  const entrance=point.x>=HOME.x0-1.6&&point.x<=HOME.x0+.8&&point.z>=HOME.door.z0-.25&&point.z<=HOME.door.z1+.25;
+  return inside||entrance;
+}

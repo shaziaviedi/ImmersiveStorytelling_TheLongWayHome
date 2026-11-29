@@ -715,7 +715,7 @@ export function buildLanes(ctx, root, say, onOpened) {
       leakM.opacity = Math.max(0, 0.9 - S.openT * 2);
     }
     // police slow down at the door so knocking is tense, not unfair
-    if (seg === 4 && head.x > 79.2) pursuit.speed = Math.min(pursuit.speed, S.safe ? 0.6 : 1.25);
+    // The approach speed cap is applied before pursuit.update in nightmare.js.
 
     S.dim = Math.max(0.45 * ease(S.sky) * (seg >= 2 && seg <= 3 ? 1 : 0.4), 0.55 * S.dark);
   }
@@ -748,7 +748,8 @@ export function buildLanes(ctx, root, say, onOpened) {
       return S.on && !S.doorOpen ? [doorCol] : [];
     },
     kill() {
-      S.alive = false;
+      knockTimers.forEach(clearTimeout);knockTimers.clear();S.generation++;
+      S.alive=false;S.on=false;S.grab=null;stopSounds();
     },
     anchors() {
       const a = DOORS.map(([x, zw]) => new THREE.Vector3(x, 1.2, zw));
@@ -761,6 +762,8 @@ export function buildLanes(ctx, root, say, onOpened) {
       return a;
     },
     onCaught() {
+      knockTimers.forEach(clearTimeout);knockTimers.clear();S.generation++;
+      S.alive=false;S.knocks=0;S.knockT=0;
       if (S.grab) {
         S.grab = null;
         ui.hint('');
