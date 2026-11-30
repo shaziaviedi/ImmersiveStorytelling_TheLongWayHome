@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import {XRHeight} from './physical/xr-height.mjs';
 import {layoutCard,INTRO_TIMING,playerText} from '../ui/presentation.mjs';
+import {FINALE_TIMING,finaleAlpha} from '../ui/ending.mjs';
 
 // the veil: a small sphere around the eyes. It mirrors the page's fade (black or the warm white), the
 // eyelids (closing from the top and bottom), and darkens the edge of sight a little while the stick moves you.
@@ -366,7 +367,9 @@ export class XRRig {
     this.endMode = true;
     this.endReady = false;
     this.endKind = 'finale';
-    this.endIds = ['stat-0a', 'stat-0b', 'stat-1', 'stat-2', 'stat-3', 'stat-src', 'stat-fin'];
+    if(!this.ui.state.finale)this.ui.finale(true);
+    this.finaleTimeline=this.ui.state.finale;
+    this.endIds = this.finaleTimeline?.ids || [];
     this.onPrologueContinue = null;
     this.endT = 0;
     this.finT = 0;
@@ -576,9 +579,10 @@ export class XRRig {
   }
   _end(dt) {
     this.endT+=dt;const groups=[];let cue=false;
+    const now=performance.now(),finale=this.endKind==='finale';
     for(const id of this.endIds||[]){const el=document.getElementById(id);if(!el||el.hidden)continue;
-      const a=Number(getComputedStyle(el).opacity);
-      if(id==='stat-fin'){cue=el.classList.contains('on');const title=el.querySelector('h2');if(title)groups.push({id,a,kind:'title',el:title});for(const p of el.querySelectorAll('p'))groups.push({id,a,kind:'small',el:p});}
+      const a=finale?finaleAlpha(this.finaleTimeline,id,now):Number(getComputedStyle(el).opacity);
+      if(id==='stat-fin'){cue=finale?now>=this.finaleTimeline.start+FINALE_TIMING.delay+this.finaleTimeline.ids.indexOf(id)*FINALE_TIMING.interval:el.classList.contains('on');const title=el.querySelector('h2');if(title)groups.push({id,a,kind:'title',el:title});for(const p of el.querySelectorAll('p'))groups.push({id,a,kind:'small',el:p});}
       else{if(id==='pro-click')cue=el.classList.contains('on');groups.push({id,a,kind:id==='pro-title'?'title':/pro-click|stat-src/.test(id)?'small':'stat',el});}
     }
     this.finT=cue&&!this.prologueLeaving?this.finT+dt:0;

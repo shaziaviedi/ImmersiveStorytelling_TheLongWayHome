@@ -1,5 +1,6 @@
 // DOM captions and menus also supply the text and progress mirrored by the VR rig.
 import {INTRO_TIMING,playerText} from './presentation.mjs';
+import {FINALE_TIMING,finaleIds} from './ending.mjs';
 const $ = (selector) => document.querySelector(selector);
 
 export function createUI(settings, isXR) {
@@ -74,7 +75,7 @@ export function createUI(settings, isXR) {
   const ui = {
     state: { progress: 0, stamina: null,prologueId:0,introExit:null,prologueStart:null }, // shared with XR
     show(id, on) {
-      if(id==='endcard'&&!on){finaleTasks.forEach(clearTimeout);finaleTasks=[];}
+      if(id==='endcard'&&!on){finaleTasks.forEach(clearTimeout);finaleTasks=[];ui.state.finale=null;}
       $('#' + id).classList.toggle('show', on);
     },
     text(id, text, secs) {
@@ -147,16 +148,10 @@ export function createUI(settings, isXR) {
       ['stat-0a', 'stat-0b'].forEach((id) => {
         $('#' + id).hidden = !extra;
       });
-      const ids = [
-        ...(extra ? ['stat-0a', 'stat-0b'] : []),
-        'stat-1',
-        'stat-2',
-        'stat-3',
-        'stat-src',
-        'stat-fin',
-      ];
+      const ids = finaleIds(extra);
+      ui.state.finale={start:performance.now(),ids};
       ids.forEach((id) => $('#' + id).classList.remove('on'));
-      ids.forEach((id, i) => finaleTasks.push(setTimeout(() => $('#' + id).classList.add('on'), 900 + i * 2600)));
+      ids.forEach((id, i) => finaleTasks.push(setTimeout(() => $('#' + id).classList.add('on'), FINALE_TIMING.delay + i * FINALE_TIMING.interval)));
     },
     /** Opening context. Returns ms until the continue cue, preserving the reading window. */
     prologue() {

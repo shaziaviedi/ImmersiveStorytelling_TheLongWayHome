@@ -9,8 +9,9 @@ import draco3d from 'draco3dgltf';
 import sharp from 'sharp';
 import { models, backupPath } from './model-assets.mjs';
 import { readCompleteFile } from './read-complete-file.mjs';
-import { snapshot, verifyModel } from './verify-model.mjs';
-import { budgetTextures } from './texture-budget.mjs';
+import {preserveNodeTransforms} from './lib/models/preserve-node-transforms.mjs';
+import { snapshot, verifyModel } from './lib/models/verify-model.mjs';
+import { budgetTextures } from './lib/models/texture-budget.mjs';
 
 sharp.concurrency(2);
 const maxSize=Number(process.argv.find(a=>a.startsWith('--max-texture-size='))?.split('=')[1]||1024);
@@ -64,7 +65,7 @@ for(const item of models.filter(m=>!only||m.output===only)){
   draco({method:'edgebreaker',encodeSpeed:5,decodeSpeed:8,quantizePosition:16,quantizeNormal:12,quantizeTexcoord:16,quantizeColor:12,quantizeGeneric:16}));
  // Catalog names and metadata are runtime selectors, so flatten/join are deliberately omitted.
  if(nodes.some(n=>n.name&&!root.listNodes().some(x=>x.getName()===n.name)))throw Error('Named gameplay node was removed: '+item.input);
- const bytes=await io.writeBinary(doc);
+ let bytes=await io.writeBinary(doc);if(item.preserveTinyTransforms)bytes=preserveNodeTransforms(bytes,doc);
  const verification=verifyModel(beforeGeometry,snapshot(await io.readBinary(bytes)));
  await fs.mkdir('dev/fixtures/models',{recursive:true});
  await fs.writeFile('dev/fixtures/models/'+path.basename(item.output)+'.json',JSON.stringify(beforeGeometry)+'\n');

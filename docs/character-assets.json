@@ -1,0 +1,76 @@
+[
+  {
+    "name": "kurta",
+    "input": "_raw_assets/characters/source/kurta-original.glb",
+    "output": "public/models/characters/kurta.glb",
+    "before": 10090484,
+    "version": "d5f91e2aa9e19628",
+    "verification": {
+      "nodes": 102,
+      "maxLocalPositionError": 0.000009059906005859375,
+      "transformsPreserved": true,
+      "triangleCountsPreserved": true
+    },
+    "after": 2226248,
+    "skins": [
+      {
+        "joints": 74
+      }
+    ],
+    "triangles": 65015,
+    "materials": 9,
+    "textures": 14,
+    "animations": [
+      {
+        "name": "mixamo.com",
+        "channels": 60
+      }
+    ]
+  },
+  {
+    "name": "mother",
+    "input": "_raw_assets/characters/converted/mother.glb",
+    "output": "public/models/characters/mother.glb",
+    "before": 9709556,
+    "version": "42f7ef7d896ed80e",
+    "verification": {
+      "nodes": 97,
+      "maxLocalPositionError": 0.00002014636993408203,
+      "transformsPreserved": true,
+      "triangleCountsPreserved": true
+    },
+    "after": 1701268,
+    "skins": [
+      {
+        "joints": 79
+      }
+    ],
+    "triangles": 128230,
+    "materials": 10,
+    "textures": 10,
+    "animations": []
+  },
+  {
+    "name": "brother",
+    "input": "_raw_assets/characters/converted/brother.glb",
+    "output": "public/models/characters/brother.glb",
+    "before": 12204364,
+    "version": "cdf788bb24fdb839",
+    "verification": {
+      "nodes": 102,
+      "maxLocalPositionError": 0.000019669532775878906,
+      "transformsPreserved": true,
+      "triangleCountsPreserved": true
+    },
+    "after": 1896044,
+    "skins": [
+      {
+        "joints": 74
+      }
+    ],
+    "triangles": 65015,
+    "materials": 9,
+    "textures": 14,
+    "animations": []
+  }
+]

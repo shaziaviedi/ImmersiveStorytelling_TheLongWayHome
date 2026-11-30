@@ -7,6 +7,9 @@ All four scenes have separate runtime folders:
 - `scene3/Scene 3.glb` — chase environment.
 - `scene4/unity-home.glb` — Home, with `front_doors_pack.glb` and `thali.glb`.
 
+`characters/` contains shared rigged mother, brother, and kurta seller models.
+Keep reusable characters here rather than duplicating them into scene folders.
+
 Models include their materials and textures. JSON files beside each model record
 imports, layout or source conversion details. Runtime paths are defined once in
 `src/config/scene-assets.mjs`.

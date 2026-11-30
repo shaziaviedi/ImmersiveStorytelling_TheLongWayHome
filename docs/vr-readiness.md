@@ -76,11 +76,11 @@ Every use gives a small tap on the controller. Hints are worded for the controll
 
 ## How it was checked without a headset
 
-`dev/vr-test.mjs` runs the game in Chromium with **IWER** (Meta's WebXR emulator, an emulated Meta Quest 3 with
+`dev/tests/xr/vr-test.mjs` runs the game in Chromium with **IWER** (Meta's WebXR emulator, an emulated Meta Quest 3 with
 Touch controllers) and plays it through the real input path: a mouse click on Enter VR, controller rays and the
 trigger, the sticks, the grips, a thumbstick press, the headset menu. It starts standing 0.6 m off the centre of
 the room and turned away, so the placing is tested too. The rest of the story is skipped beat by beat inside VR,
-through the end card and out of VR. `dev/vr-quit-test.mjs` takes the headset off mid-story twice, enters again,
+through the end card and out of VR. `dev/tests/xr/vr-quit-test.mjs` takes the headset off mid-story twice, enters again,
 and then plays on desktop.
 
     npm install                            # three, esbuild, playwright, iwer

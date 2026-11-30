@@ -37,7 +37,9 @@ const TXp = COLS[0],
   TZp = ROWS[0];
 const TABLE_H = 1.0;
 const HEAD_X = -0.17; // the player's machine head sits nearer the table's left edge
-const VR_SEAT = {x:TXp+HEAD_X-.48,z:TZp+.45};
+// Stand in front of the native 0.68 m-deep bench, aligned with the needle.
+// Leave the 0.26 m collision radius plus 6 cm clear of its front edge.
+const VR_SEAT = {x:TXp+HEAD_X-.27,z:TZp+.68/2+.26+.06};
 const SEAT = { x: TXp + HEAD_X - 0.2, z: TZp + 0.82 }; // sit square to the needle, not behind the machine head
 const WIN = { z0: 0.7, z1: 3.1, y0: 1.25, y1: 2.65 };
 const DOOR = { z0: 3.2, z1: 4.6, h: 2.6 };

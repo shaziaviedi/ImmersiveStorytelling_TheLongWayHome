@@ -4,7 +4,7 @@ import {NodeIO,Logger} from '@gltf-transform/core';
 import {ALL_EXTENSIONS} from '@gltf-transform/extensions';
 import draco3d from 'draco3dgltf';
 import {models} from './model-assets.mjs';
-import {snapshot,verifyModel} from './verify-model.mjs';
+import {snapshot,verifyModel} from './lib/models/verify-model.mjs';
 import {readCompleteFile} from './read-complete-file.mjs';
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'draco3d.decoder':await draco3d.createDecoderModule()});
 for(const m of models){

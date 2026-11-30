@@ -86,6 +86,7 @@ export class Player {
   place(x, z, yaw, eye) {
     this.resetCollisionAnchor();this.teleportVersion++;
     this.vel.set(0, 0);
+    this.xrMove.set(0,0,0);
     this.yaw = yaw;
     this.pitch = 0;
     if (this.xr) {
@@ -96,6 +97,7 @@ export class Player {
         this.dolly.position.set(x, this.dolly.position.y, z);
         this.dolly.rotation.y = yaw;
       } else {
+        this.xrPending=null;
         _e.setFromQuaternion(this.camera.quaternion, 'YXZ');
         const r = yaw - _e.y,
           c = this.camera.position;

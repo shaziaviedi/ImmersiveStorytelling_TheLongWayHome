@@ -1,4 +1,5 @@
-import { SCENE_ASSETS } from '../config/scene-assets.mjs';
+import {replaceCharacter} from '../characters/imported-character.js';
+import { SCENE_ASSETS, CHARACTER_ASSETS } from '../config/scene-assets.mjs';
 // Home: the supplied Unity/glTF hierarchy at one uniform WebXR scale.
 // Story systems remain here; source geometry, materials and placement come from the reference.
 import * as THREE from 'three';
@@ -29,6 +30,7 @@ export function buildHome(ctx) {
   let tabletop=null;
   const placementCue=new THREE.Mesh(new THREE.RingGeometry(.2,.235,48),new THREE.MeshBasicMaterial({color:0xe6c686,transparent:true,opacity:.65,depthWrite:false,side:THREE.DoubleSide}));
   placementCue.name='food-placement-ready';placementCue.rotation.x=-Math.PI/2;placementCue.visible=false;root.add(placementCue);
+  let brotherRestY=.048;
   const mat = proxy('brother-mat', 1.6, 0.9, homePoint(-0.227, 0.02, -6.166));
   const myMat = proxy('player-mat', 1.6, 0.9, homePoint(0.5875, 0.02, -5.589));
   const sib = makePerson({
@@ -51,6 +53,7 @@ export function buildHome(ctx) {
     );
   };
   function sibLie() {
+    if(sib.userData.characterRig){sib.rotation.set(0,0,0);sib.position.set(mat.position.x,brotherRestY,mat.position.z);sib.userData.lying=true;return;}
     if (sib.userData.gltf) {
       sib.rotation.set(0, 0, Math.PI / 2);
       sib.position.set(mat.position.x, 0.08, mat.position.z);
@@ -77,6 +80,7 @@ export function buildHome(ctx) {
     sib.userData.lying = true;
   }
   function sibSit() {
+    if(sib.userData.characterRig){sibLie();return;} // supplied reclining rig has no sitting take
     if (sib.userData.gltf) {
       sib.rotation.set(0, -2.2, 0);
       sib.position.set(mat.position.x, 0, mat.position.z);
@@ -139,6 +143,9 @@ export function buildHome(ctx) {
       // Retain target ownership while making the actual bedding surface raycastable.
       mat.attach(bySource.get('blanket_and_pillows'));
       myMat.attach(bySource.get('blanket_and_pillows (1)'));
+      const bedRay=new THREE.Raycaster(new THREE.Vector3(mat.position.x,1,mat.position.z),new THREE.Vector3(0,-1,0));
+      mat.updateMatrixWorld(true);const support=bedRay.intersectObject(mat,true).find(hit=>!hit.object.userData.interactionProxy&&hit.face.normal.clone().transformDirection(hit.object.matrixWorld).y>.7);
+      brotherRestY=(support?.point.y??mat.position.y)+.008;
       sibLie();
       const tb = box(tableModel); colliders.push({minX:tb.min.x,maxX:tb.max.x,minZ:tb.min.z,maxZ:tb.max.z,source:'table'});
       const floorMaterial = bySource.get('floor_material');
@@ -151,6 +158,9 @@ export function buildHome(ctx) {
       tabletop={minX:tb.min.x,maxX:tb.max.x,minZ:tb.min.z,maxZ:tb.max.z,y:surface.y};
       placementCue.position.copy(surface).y+=.004;
       await ctx.foodItem.ready;
+      await Promise.all([replaceCharacter(mother,{url:CHARACTER_ASSETS.mother,height:1.68,pose:'seated'}),replaceCharacter(sib,{url:CHARACTER_ASSETS.brother,span:1.04,pose:'lying'})]);
+      mother.position.y=0;sibLie();
+      assetStatus.loaded.push(CHARACTER_ASSETS.mother,CHARACTER_ASSETS.brother);
       const motherBox=box(mother);colliders.push({minX:motherBox.min.x,maxX:motherBox.max.x,minZ:motherBox.min.z,maxZ:motherBox.max.z,source:'mother'});
       ctx.homeDoorVisual=doorPivot;
       assetStatus.loaded.push('unity-home.glb','thali.glb');
@@ -327,7 +337,8 @@ export function buildHome(ctx) {
         audio.oneShot('exhale', { volume: 0.55 });
     }
     doorGlow.intensity = S.phase === 'idle' ? 5 : 0;
-    if (!mother.userData.gltf) animateIdle(mother, t, dt);
+    if(mother.userData.characterRig)mother.userData.characterRig.update(dt,mother);
+    else if (!mother.userData.gltf) animateIdle(mother, t, dt);
     else mother.rotation.y += Math.sin(t * 0.7) * 0.0008;
     doorPivot.rotation.y = ctx.homeDoorAngle || 0;
     if (S.phase === 'idle' || S.phase === 'done' || !active) return;
@@ -356,7 +367,7 @@ export function buildHome(ctx) {
     hang.forEach((c, i) => {
       c.rotation.x = 0.04 * Math.sin(t * 0.9 + i);
     });
-    if (sib.userData.lying)
+    if (sib.userData.lying&&!sib.userData.characterRig)
       sib.rotation.z = Math.PI / 2 + 0.01 * Math.sin(t * 1.4); // breathing in his sleep
     else if (sib.userData.J) {
       const J = sib.userData.J,
@@ -587,7 +598,7 @@ export function buildHome(ctx) {
     ready,
     assetStatus,
     get referenceData() { return referenceData; },
-    anchors: { table, meal, mat, myMat, mother, chulha, placementCue },
+    anchors: { table, meal, mat, myMat, mother, brother:sib, chulha, placementCue },
     get placementSurface(){return tabletop;},
     doorCollider,
     get gltfSource() {

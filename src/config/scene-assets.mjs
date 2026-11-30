@@ -10,3 +10,5 @@ export const SCENE_ASSETS = Object.freeze({
     food: SHARED_ASSETS.food,
   }),
 });
+
+export const CHARACTER_ASSETS=Object.freeze({vendor:'models/characters/kurta.glb',mother:'models/characters/mother.glb',brother:'models/characters/brother.glb'});

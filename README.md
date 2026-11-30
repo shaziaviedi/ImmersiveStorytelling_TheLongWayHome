@@ -78,8 +78,9 @@ All four runtime asset folders are present under `public/models/`:
 - `scene3/` — chase (`Scene 3.glb`).
 - `scene4/` — Home (`unity-home.glb`, door/frame catalog and food plate).
 
-Textures and materials are embedded in these six optimized Draco GLBs (about
-58 MiB total). Each folder also contains its import/preparation reports. The shared
+Shared rigged characters are in `public/models/characters/` (mother, brother, and
+kurta vendors). Textures and materials are embedded in the nine optimized Draco
+GLBs (about 64 MiB total). Each folder also contains its import/preparation reports. The shared
 path registry is `src/config/scene-assets.mjs`; scene loaders and optimization tools
 use it instead of maintaining separate runtime paths.
 
@@ -106,7 +107,7 @@ intermediate paths; the optimizer writes their results into the scene folders ab
 | E (hold): hold out your hands (when sitting) · E (the light): grab                  | Lower onto a stable seat and extend both hands to beg; trigger grabs the light                                                                      |
 | C (hold): close your eyes (at the end)                                              | Squeeze both grips                                                                                       |
 | F: controls list · Esc: pause (Esc again to resume)                                 | Headset menu button: the story waits while the menu is open                                              |
-| —                                                                                   | Press a thumbstick: reset your height (after sitting down or standing up)                                |
+| —                                                                                   | Stature calibrates once at the start; sitting and standing stay physically tracked                                |
 | P: explore mode (walk through walls, 1–4 jump to a space)                           | —                                                                                                        |
 
 In a headset, hints are worded for the controllers, the controllers give a small tap when you use something,
@@ -124,6 +125,11 @@ Add `?debug` to the address for the story phase and frame rate; N skips a beat.
 See [the code guide](docs/CODE_GUIDE.md) for the source map, scene lifecycle, VR conventions,
 formatting, and tests. Older `public/js/`, `public/css/`, `public/play.html`, and `site-public/` files are
 retained references; the current game builds from `src/`.
+
+Automated tests live in `dev/tests/`, grouped by assets, characters, gameplay,
+presentation, and XR. Manual previews are in `dev/previews/`; shared browser/XR
+helpers and immutable model baselines remain in `dev/helpers/` and `dev/fixtures/`.
+See [test organization](dev/README.md) for commands.
 
 Format source files using the Prettier extension in VS Code.
 Run `npm test` for UI and scene checks. `npm run test:vr` checks both editions with an emulated headset.

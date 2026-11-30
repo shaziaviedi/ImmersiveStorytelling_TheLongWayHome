@@ -16,6 +16,9 @@ transitions between them, and runs the frame loop.
 - `src/world/` provides shared geometry builders, textures, and city construction helpers.
 - `src/ui/interface.js` owns DOM captions, progress, fades, and menu visibility. Scenes use this
   interface instead of manipulating the caption layout themselves.
+- `src/ui/presentation.mjs` measures rich text for XR cards and defines intro timing.
+  `src/ui/ending.mjs` owns the shared ending cue list, durations and opacity curve;
+  XR ending visibility is independent of desktop CSS transition updates.
 - `src/config/settings.js` loads and saves browser preferences, with defaults when storage is blocked.
 - `src/config/scene-assets.mjs` defines the runtime paths for `public/models/scene1/`
   through `scene4/`. The scene adapters and `tools/model-assets.mjs` share this registry.
@@ -76,6 +79,13 @@ captions onto a canvas texture. Thought text remains unboxed; spoken lines retai
 When changing caption semantics, update both `src/ui/interface.js` and `src/systems/xr.js`.
 
 ## Formatting and checks
+
+Automated scenarios are grouped under `dev/tests/assets/`, `characters/`, `gameplay/`,
+`presentation/`, and `xr/`. Browser/tracking helpers stay in `dev/helpers/`, source baselines
+in `dev/fixtures/`, and manual previews in `dev/previews/`. See [test commands](../dev/README.md).
+The stable asset command entry points remain in `tools/`; their reusable geometry verification,
+texture budgeting and transform-preservation helpers live in `tools/lib/models/`.
+Runtime model paths remain centralized in `src/config/scene-assets.mjs`, including shared characters.
 
 Format source files with the Prettier extension in VS Code using **Format Document**.
 Formatting is managed by the editor; the project has no Prettier dependency, configuration files,

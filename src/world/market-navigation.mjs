@@ -1,6 +1,6 @@
 // Plan the existing pedestrian loops on the market's solid footprint map.
 // Reservations affect pedestrians only; player collisions remain unchanged.
-export function marketNavigation(obstacles,{minX=22.2,maxX=39.8,minZ=-2.5,maxZ=10.5,cell=.25,radius=.32}={}){
+export function marketNavigation(obstacles,{minX=22.2,maxX=39.8,minZ=-2.5,maxZ=10.5,cell=.25,radius=.36}={}){
  const boxes=obstacles.map(b=>({minX:b.minX-radius,maxX:b.maxX+radius,minZ:b.minZ-radius,maxZ:b.maxZ+radius,source:b.source}));
  const clear=(x,z)=>x>=minX&&x<=maxX&&z>=minZ&&z<=maxZ&&!boxes.some(b=>x>b.minX&&x<b.maxX&&z>b.minZ&&z<b.maxZ);
  function segment(a,b){if(!clear(a.x,a.z)||!clear(b.x,b.z))return false;

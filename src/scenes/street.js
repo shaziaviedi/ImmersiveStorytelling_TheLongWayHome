@@ -1,6 +1,8 @@
 // Market scene: failed attempts to afford food lead into stealing and the pursuit.
 import * as THREE from 'three';
 import * as TX from '../world/textures.js';
+import {replaceCharacter} from '../characters/imported-character.js';
+import {CHARACTER_ASSETS} from '../config/scene-assets.mjs';
 import {MarketCrowd} from '../systems/market-crowd.mjs';
 import { marketNavigation } from '../world/market-navigation.mjs';
 import { loadStreetReference } from '../world/street-reference.js';
@@ -693,6 +695,8 @@ export function buildStreet(ctx) {
     colliders.splice(laneColliderCount);
     colliders.push(...referenceData.colliders,{minX:22.4,maxX:24,maxZ:-2.8,minZ:-3.9,source:'cloth scraps'});
     installCrowdNavigation();
+    await Promise.all([replaceCharacter(vendor,{url:CHARACTER_ASSETS.vendor,height:1.72,phase:0,timeScale:.96}),replaceCharacter(tailorMan,{url:CHARACTER_ASSETS.vendor,height:1.68,phase:1.15,timeScale:1.04})]);
+    vendor.position.y=tailorMan.position.y=0;
     ctx.refreshColliders();
   })();
 
@@ -981,7 +985,8 @@ export function buildStreet(ctx) {
       sp.material.opacity = 0.14 * (1 - f);
       sp.scale.setScalar(0.2 + f * 0.4);
     });
-    [vendor, tailorMan, chaiMan].forEach((f) => animateIdle(f, t, dt));
+    [vendor,tailorMan].forEach(f=>{const rig=f.userData.characterRig;if(rig)rig.update(dt,f,f===vendor&&S.phase==='stealing'&&S.t>1?'point':f===tailorMan&&S.phase==='refused'?'dismiss':null);else animateIdle(f,t,dt);});
+    animateIdle(chaiMan,t,dt);
     swing.forEach((c, i) => {
       c.rotation.x = 0.08 * Math.sin(t * 1.1 + i * 1.3);
       c.rotation.z = 0.04 * Math.sin(t * 0.8 + i);
