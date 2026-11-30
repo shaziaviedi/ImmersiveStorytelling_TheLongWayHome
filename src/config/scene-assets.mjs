@@ -12,3 +12,4 @@ export const SCENE_ASSETS = Object.freeze({
 });
 
 export const CHARACTER_ASSETS=Object.freeze({vendor:'models/characters/kurta.glb',mother:'models/characters/mother.glb',brother:'models/characters/brother.glb'});
+export const MOVING_CHARACTER_ASSETS=Object.freeze({elder:'models/characters/elder.glb',man:'models/characters/crowd-man.glb',woman:'models/characters/woman.glb',police:'models/characters/police.glb'});

@@ -45,6 +45,8 @@ export function buildHome(ctx) {
   sib.name = 'little-brother';
   mat.name = 'brother-mat';
   root.add(sib);
+  sib.updateMatrixWorld(true);
+  const brotherStature=new THREE.Box3().setFromObject(sib).getSize(new THREE.Vector3()).y;
   const resetArms = () => {
     const J = sib.userData.J;
     if (!J) return;
@@ -158,8 +160,10 @@ export function buildHome(ctx) {
       tabletop={minX:tb.min.x,maxX:tb.max.x,minZ:tb.min.z,maxZ:tb.max.z,y:surface.y};
       placementCue.position.copy(surface).y+=.004;
       await ctx.foodItem.ready;
-      await Promise.all([replaceCharacter(mother,{url:CHARACTER_ASSETS.mother,height:1.68,pose:'seated'}),replaceCharacter(sib,{url:CHARACTER_ASSETS.brother,span:1.04,pose:'lying'})]);
+      await Promise.all([replaceCharacter(mother,{url:CHARACTER_ASSETS.mother,height:1.68,pose:'seated'}),replaceCharacter(sib,{url:CHARACTER_ASSETS.brother,height:brotherStature,standingReference:CHARACTER_ASSETS.vendor,pose:'lying'})]);
       mother.position.y=0;sibLie();
+      const brotherBox=sib.userData.characterRig.bounds();
+      colliders.push({minX:brotherBox.min.x,maxX:brotherBox.max.x,minZ:brotherBox.min.z,maxZ:brotherBox.max.z,source:'little-brother'});
       assetStatus.loaded.push(CHARACTER_ASSETS.mother,CHARACTER_ASSETS.brother);
       const motherBox=box(mother);colliders.push({minX:motherBox.min.x,maxX:motherBox.max.x,minZ:motherBox.min.z,maxZ:motherBox.max.z,source:'mother'});
       ctx.homeDoorVisual=doorPivot;

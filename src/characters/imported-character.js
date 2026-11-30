@@ -19,10 +19,14 @@ function seat(model){
   aim(joint(model,side+'ForeArm'),joint(model,side+'Hand'),new THREE.Vector3(-sign*.18,-.3,.75));
  }
 }
-export async function createImportedCharacter({url,height,span,pose='standing',phase=0,timeScale=1}){
+export async function createImportedCharacter({url,height,span,standingReference,animatedBounds=false,pose='standing',phase=0,timeScale=1}){
  const gltf=await loadGltf(url),model=cloneSkeleton(gltf.scene),offset=new THREE.Group(),visual=new THREE.Group();offset.add(model);visual.add(offset);
+ if(animatedBounds&&gltf.animations.length){const sizing=new THREE.AnimationMixer(model);sizing.clipAction(gltf.animations[0]).play();sizing.update(0);}
  const original=bounds(model),size=original.getSize(V());
- visual.scale.setScalar(height?height/size.y:span/Math.max(size.x,size.z));
+ // A reclining pose's vertical extent is not its stature. The brother shares
+ // the kurta rig's source units, so use that upright source as the height ruler.
+ const sourceStandingHeight=standingReference?bounds(cloneSkeleton((await loadGltf(standingReference)).scene)).getSize(V()).y:size.y;
+ visual.scale.setScalar(height?height/sourceStandingHeight:span/Math.max(size.x,size.z));
  if(pose==='seated')seat(model);
  if(pose==='lying')visual.rotation.y=Math.PI/2;
  let mixer=null,action=null;
@@ -38,7 +42,7 @@ export async function createImportedCharacter({url,height,span,pose='standing',p
  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}if(o.isSkinnedMesh)o.frustumCulled=false;});
  const feet=[joint(model,'LeftFoot'),joint(model,'RightFoot')].filter(Boolean),baseY=offset.position.y;
  visual.updateWorldMatrix(true,true);visual.updateMatrixWorld(true);const footHeight=feet.length?Math.min(...feet.map(f=>f.getWorldPosition(V()).y)):0;
- const stats={url,pose,standingHeight:height||null,sourceSize:size.toArray(),bones:0,skinned:0,textures:0,clips:gltf.animations.map(a=>({name:a.name,duration:a.duration})),triangles:0};const textures=new Set();
+ const stats={url,pose,standingHeight:height||null,sourceStandingHeight,sourceSize:size.toArray(),bones:0,skinned:0,textures:0,clips:gltf.animations.map(a=>({name:a.name,duration:a.duration})),triangles:0};const textures=new Set();
  model.traverse(o=>{if(o.isBone)stats.bones++;if(o.isSkinnedMesh)stats.skinned++;if(o.isMesh){stats.triangles+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3;for(const m of Array.isArray(o.material)?o.material:[o.material])for(const key of ['map','normalMap','roughnessMap','metalnessMap','aoMap','emissiveMap'])if(m[key])textures.add(m[key]);}});stats.textures=textures.size;
  const rig={visual,model,mixer,action,stats,bounds:()=>bounds(visual),update(dt,anchor,gesture=null){
   if(!mixer)return;

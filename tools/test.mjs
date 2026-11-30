@@ -4,6 +4,9 @@ import { buildOptions } from './build-options.mjs';
 import { readCompleteFile } from './read-complete-file.mjs';
 
 const suites = {
+  'market-police-assets': [['dev/tests/characters/market-police-assets-test.mjs']],
+  'moving-preview': [['dev/tests/characters/moving-preview-test.mjs']],
+  'chase-corners': [['dev/tests/gameplay/chase-corner-walls-test.mjs']],
   'spawn-ending': [['dev/tests/presentation/ending-timing-test.mjs'],['dev/tests/gameplay/spawn-ending-test.mjs','vr'],['dev/tests/gameplay/spawn-ending-test.mjs']],
   characters: [['dev/tests/characters/character-integration-test.mjs']],
   'character-preview': [['dev/tests/characters/character-preview-test.mjs']],

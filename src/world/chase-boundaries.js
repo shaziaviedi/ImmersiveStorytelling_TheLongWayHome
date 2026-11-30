@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {fitModel} from './gltf-assets.js';
+import {CHASE_ROUTE} from '../config/chase-layout.mjs';
 // Scenery lives beyond the recovered collision plots. The existing route, props,
 // Home clearance and locomotion colliders remain the authority for playable space.
 export function closeChaseBoundaries(root,{clone,familyMetrics,backingMaterial,plots,grounds}){
@@ -16,6 +17,18 @@ export function closeChaseBoundaries(root,{clone,familyMetrics,backingMaterial,p
   const dx=nearest.x-cx,dz=nearest.z-cz,h=7.8+(region.originalBlock%3)*1.15;
   if(Math.abs(dx)>Math.abs(dz))wall('district-rear-party-wall',dx>0?x0+.09:x1-.09,cz,.18,z1-z0,h);
   else wall('district-rear-party-wall',cx,dz>0?z0+.09:z1-.09,x1-x0,.18,h);
+  // The single-frontage building rows leave these perpendicular inside-corner
+  // faces open. Back them with the existing concrete surface, entirely inside
+  // the original solid lots. Their existing block colliders remain authoritative.
+  const returnEdge={1:'z1',4:'z0',5:'z1'}[region.originalBlock];
+  // Exclude new edges created by the Home cut-out: only a shared corridor face
+  // needs a return, not every fragment of the original block.
+  const touchesRoute=returnEdge&&CHASE_ROUTE.some(r=>Math.abs((returnEdge==='z1'?r.z0:r.z1)-region[returnEdge])<.001&&Math.min(r.x1,x1)>Math.max(r.x0,x0)+.1);
+  if(touchesRoute){
+   const z=returnEdge==='z1'?z1-.06:z0+.06;
+   const corner=wall('source-concrete-corner-return',cx,z,x1-x0,.12,h+.42);
+   corner.userData.originalBlock=region.originalBlock;
+  }
  });
  // The southern/northern/eastern skyline closes views beyond the final source lots.
  // West remains connected to the real market and its approach lane.

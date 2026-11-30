@@ -8,7 +8,11 @@
     "public/models/scene4/thali.glb",
     "public/models/characters/kurta.glb",
     "public/models/characters/mother.glb",
-    "public/models/characters/brother.glb"
+    "public/models/characters/brother.glb",
+    "public/models/characters/elder.glb",
+    "public/models/characters/crowd-man.glb",
+    "public/models/characters/woman.glb",
+    "public/models/characters/police.glb"
   ],
   "references": {
     "public/models/scene1/factory.glb": [
@@ -64,10 +68,34 @@
       "src/config/scene-assets.mjs",
       "public/app.js",
       "public/app.js"
+    ],
+    "public/models/characters/elder.glb": [
+      "src/config/optimized-assets.js",
+      "src/config/scene-assets.mjs",
+      "public/app.js",
+      "public/app.js"
+    ],
+    "public/models/characters/crowd-man.glb": [
+      "src/config/optimized-assets.js",
+      "src/config/scene-assets.mjs",
+      "public/app.js",
+      "public/app.js"
+    ],
+    "public/models/characters/woman.glb": [
+      "src/config/optimized-assets.js",
+      "src/config/scene-assets.mjs",
+      "public/app.js",
+      "public/app.js"
+    ],
+    "public/models/characters/police.glb": [
+      "src/config/optimized-assets.js",
+      "src/config/scene-assets.mjs",
+      "public/app.js",
+      "public/app.js"
     ]
   },
-  "totalBytes": 67037476,
-  "totalFiles": 18,
+  "totalBytes": 74494332,
+  "totalFiles": 22,
   "filesOver5MiB": [
     {
       "file": "public/models/scene2/market.glb",

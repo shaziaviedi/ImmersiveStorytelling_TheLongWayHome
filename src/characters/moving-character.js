@@ -1,0 +1,55 @@
+import * as THREE from 'three';
+import {createImportedCharacter} from './imported-character.js';
+import {loadGltf} from '../world/gltf-assets.js';
+
+// Visual adapter only: the existing crowd and pursuit own the anchor transforms.
+export async function attachMovingCharacter(anchor,{url,height,phase=0,police=false}){
+  const old=anchor.children.map(object=>({object,visible:object.visible}));
+  anchor.updateMatrixWorld(true);
+  const worldScale=police?anchor.userData.police.base:anchor.getWorldScale(new THREE.Vector3()).y;
+  const rig=await createImportedCharacter({url,height:height/worldScale,phase,animatedBounds:true});
+  const gltf=await loadGltf(url),metadata=gltf.scene.userData.walking;
+  if(!metadata?.rootMotionRemoved||!gltf.animations.some(a=>a.name==='Stand'))throw Error('Prepared walking/standing clips missing: '+url);
+  const walk=rig.action,stand=rig.mixer.clipAction(gltf.animations.find(a=>a.name==='Stand'));
+  stand.play();stand.setEffectiveWeight(1);walk.setEffectiveWeight(0);rig.mixer.update(0);
+  anchor.add(rig.visual);anchor.updateMatrixWorld(true);
+  const hip=rig.model.getObjectByName('Hips'),head=rig.model.getObjectByName('Head');
+  const center=anchor.worldToLocal(hip.getWorldPosition(new THREE.Vector3()));
+  rig.visual.position.x-=center.x;rig.visual.position.z-=center.z;
+  // All primitives in each supplied file use the same skin. Share the palette
+  // across those primitives while retaining an independent skeleton per actor.
+  let shared;
+  rig.model.traverse(o=>{if(o.isSkinnedMesh){if(!shared)shared=o.skeleton;else if(o.skeleton.bones.every((b,i)=>b===shared.bones[i]))o.skeleton=shared;}});
+  const oldMaterials=new Map(),newMaterials=new Map();
+  if(police){
+    for(const {object}of old)object.traverse(o=>{if(o.isMesh)for(const m of Array.isArray(o.material)?o.material:[o.material])oldMaterials.set(m,{opacity:m.opacity,depth:m.depthWrite});});
+    rig.model.traverse(o=>{if(o.isMesh){const clone=m=>{const c=m.clone();newMaterials.set(c,{opacity:c.opacity,depth:c.depthWrite});return c;};o.material=Array.isArray(o.material)?o.material.map(clone):clone(o.material);}});
+    for(const m of [...oldMaterials.keys(),...newMaterials.keys()]){m.transparent=true;m.needsUpdate=true;}
+  }
+  old.forEach(({object})=>object.visible=false);
+  const last=anchor.position.clone();let time=phase,blend=0;
+  const adapter={rig,url,metadata,height,old,update(dt,moving){
+    const distance=Math.hypot(anchor.position.x-last.x,anchor.position.z-last.z);last.copy(anchor.position);
+    const step=distance<2?distance:0; // checkpoints/teleports are not walking steps
+    const scale=rig.visual.getWorldScale(new THREE.Vector3()).z;
+    if(step>0)time+=step/(metadata.distance*scale)*walk.getClip().duration;
+    blend+=(moving&&step>1e-6?1-blend:-blend)*Math.min(1,dt*8);
+    walk.time=time%walk.getClip().duration;walk.setEffectiveWeight(blend);stand.setEffectiveWeight(1-blend);
+    // Sole grounding is baked from the skinned vertices. Do not apply the
+    // standing-vendor foot-joint correction to this moving cycle.
+    rig.mixer.update(0);
+    if(head){head.rotation.y+=anchor.userData.look||0;head.rotation.x+=anchor.userData.lookPitch||0;}
+    rig.visual.updateMatrixWorld(true);
+  },setMonster(k){
+    if(!police)return;
+    const t=THREE.MathUtils.clamp((k-.2)/.35,0,1),fade=t*t*(3-2*t);
+    old.forEach(({object,visible})=>object.visible=visible&&fade>.001);
+    rig.visual.visible=fade<.999;
+    for(const[m,s]of oldMaterials){m.opacity=s.opacity*fade;m.depthWrite=s.depth&&fade>.99;}
+    for(const[m,s]of newMaterials){m.opacity=s.opacity*(1-fade);m.depthWrite=s.depth&&fade<.01;}
+  }};
+  Object.defineProperty(anchor.userData,'movingVisual',{value:adapter,configurable:true,enumerable:false});
+  anchor.userData.movingCharacter=url;
+  adapter.update(0,false);if(police)adapter.setMonster(anchor.userData.police.k);
+  return adapter;
+}

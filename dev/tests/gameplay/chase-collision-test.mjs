@@ -36,7 +36,7 @@ try{
  if(vr){
   await vrFrame(page,3);
   const initial=await page.evaluate(()=>{const w=window.__tlwh,V=w.camera.position.constructor;return{body:w.player.collisionPosition(new V()).toArray(),head:w.player.headWorld(new V()).toArray(),rig:w.player.dolly.position.toArray()};});assert.ok(Math.hypot(initial.head[0]-initial.rig[0],initial.head[2]-initial.rig[2])>3,'large physical tracking origin');
-  const physicalDelta=async(x,z)=>{await page.evaluate(({x,z})=>{const w=window.__tlwh,V=w.camera.position.constructor,delta=new V(x,0,z).applyQuaternion(w.player.dolly.quaternion.clone().invert()),d=window.__xrdev;d.position.set(d.position.x+delta.x,d.position.y,d.position.z+delta.z);},{x,z});await vrFrame(page,4);};
+  const physicalDelta=async(x,z)=>{await page.evaluate(({x,z})=>{const w=window.__tlwh,V=w.camera.position.constructor,delta=new V(x,0,z).applyQuaternion(w.player.dolly.quaternion.clone().invert()).divide(w.player.dolly.scale),d=window.__xrdev;d.position.set(d.position.x+delta.x,d.position.y,d.position.z+delta.z);},{x,z});await vrFrame(page,4);};
   await physicalDelta(0,-6);
   const south=await page.evaluate(()=>{const w=window.__tlwh,V=w.camera.position.constructor;return{head:w.player.headWorld(new V()).toArray(),body:w.player.collisionPosition(new V()).toArray(),eyes:w.renderer.xr.getCamera().cameras.map(c=>c.matrixWorld.elements.slice(12,15))};});
   assert.ok(south.head[2]>=7.259&&south.head[2]<7.28,JSON.stringify(south));assert.ok(Math.abs(south.head[1]-initial.head[1])<.003);assert.ok(Math.hypot(south.head[0]-south.body[0],south.head[2]-south.body[2])<.002);assert.ok(south.eyes.every(e=>e[2]>7.2),JSON.stringify(south));

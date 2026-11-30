@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import * as TX from '../world/textures.js';
 import {replaceCharacter} from '../characters/imported-character.js';
-import {CHARACTER_ASSETS} from '../config/scene-assets.mjs';
+import {attachMovingCharacter} from '../characters/moving-character.js';
+import {CHARACTER_ASSETS,MOVING_CHARACTER_ASSETS} from '../config/scene-assets.mjs';
 import {MarketCrowd} from '../systems/market-crowd.mjs';
 import { marketNavigation } from '../world/market-navigation.mjs';
 import { loadStreetReference } from '../world/street-reference.js';
@@ -515,6 +516,11 @@ export function buildStreet(ctx) {
   tailorMan.position.set(28, 0, 11.45);
   tailorMan.rotation.y = Math.PI;
   root.add(tailorMan);
+  // Retain the established adult proportions of these exact scene anchors.
+  const sellerHeights=[vendor,tailorMan].map(actor=>{
+    actor.updateMatrixWorld(true);
+    return new THREE.Box3().setFromObject(actor).getSize(new THREE.Vector3()).y;
+  });
 
   // ---- chai stall, fruit cart, vegetable seller, scrap heap, the begging spot ----
   stall(root, 25.5, -2.6, 0, { w: 1.6, tarp: 0 });
@@ -695,8 +701,14 @@ export function buildStreet(ctx) {
     colliders.splice(laneColliderCount);
     colliders.push(...referenceData.colliders,{minX:22.4,maxX:24,maxZ:-2.8,minZ:-3.9,source:'cloth scraps'});
     installCrowdNavigation();
-    await Promise.all([replaceCharacter(vendor,{url:CHARACTER_ASSETS.vendor,height:1.72,phase:0,timeScale:.96}),replaceCharacter(tailorMan,{url:CHARACTER_ASSETS.vendor,height:1.68,phase:1.15,timeScale:1.04})]);
+    await Promise.all([replaceCharacter(vendor,{url:CHARACTER_ASSETS.vendor,height:sellerHeights[0],phase:0,timeScale:.96}),replaceCharacter(tailorMan,{url:CHARACTER_ASSETS.vendor,height:sellerHeights[1],phase:1.15,timeScale:1.04})]);
     vendor.position.y=tailorMan.position.y=0;
+    for(const [actor,source]of [[vendor,'food vendor'],[tailorMan,'fabric vendor']]){
+      const b=actor.userData.characterRig.bounds();
+      colliders.push({minX:b.min.x,maxX:b.max.x,minZ:b.min.z,maxZ:b.max.z,source});
+    }
+    const types=[MOVING_CHARACTER_ASSETS.elder,MOVING_CHARACTER_ASSETS.man,MOVING_CHARACTER_ASSETS.woman];
+    await Promise.all(walkers.filter(w=>!w.userData.idle).map((w,i)=>attachMovingCharacter(w,{url:types[i%3],height:w.userData.characterHeight,phase:i*.37})));
     ctx.refreshColliders();
   })();
 
@@ -705,6 +717,7 @@ export function buildStreet(ctx) {
   for (let i = 0; i < 15; i++) {
     const w = makeWalker(i);w.visible=false;
     root.add(w);
+    w.updateMatrixWorld(true);w.userData.characterHeight=new THREE.Box3().setFromObject(w).getSize(new THREE.Vector3()).y;
     Object.assign(w.userData, {
       walk: 1,
       lastStep: 0,
@@ -972,7 +985,8 @@ export function buildStreet(ctx) {
     if(crowdMotor)crowdMotor.update(dt,head);
     walkers.forEach(w=>{
       const u=w.userData;
-      if(u.idle||!u.walk)animateIdle(w,t+u.phase,dt);
+      if(u.movingVisual)u.movingVisual.update(dt,!!u.walk);
+      else if(u.idle||!u.walk)animateIdle(w,t+u.phase,dt);
       else animateWalker(w,t+u.phase,dt);
       const stepN=Math.floor(u.stride/.7);
       if(stepN!==u.lastStep){u.lastStep=stepN;
@@ -993,8 +1007,7 @@ export function buildStreet(ctx) {
     });
     if (!pursuit || !pursuit.active)
       police.forEach((p) => {
-        if (p.userData.walk < 0.05) animateIdle(p, t, dt);
-        else animateWalker(p, t, dt);
+        animateWalker(p, t, dt);
       });
     if (dust.visible) {
       const p = dg.attributes.position;

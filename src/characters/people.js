@@ -757,6 +757,8 @@ export function makePolice(i = 0) {
     return h;
   });
   p.userData.police = { mat, eyes, horns, cap, brim, base: p.scale.x, k: 0 };
+  p.updateMatrixWorld(true);
+  p.userData.police.height=new THREE.Box3().setFromObject(p).getSize(new THREE.Vector3()).y;
   p.userData.stride = 0;
   p.userData.walk = 0;
   return p;
@@ -775,6 +777,7 @@ export function setMonster(p, k) {
   u.eyes.forEach((e) => e.scale.setScalar(Math.max(0.001, k)));
   u.horns.forEach((h) => h.scale.setScalar(Math.max(0.001, k)));
   u.cap.visible = u.brim.visible = k < 0.5;
+  p.userData.movingVisual?.setMonster(k);
 }
 
 // ---------- passers-by ----------
@@ -808,4 +811,5 @@ export function animateWalker(p, t, dt) {
   const u = p.userData;
   if (u.walk > 0.02) animateWalk(p, u.stride * 2.2, u.walk);
   else animateIdle(p, t, dt);
+  u.movingVisual?.update(dt,u.walk>0.02);
 }

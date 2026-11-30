@@ -1,5 +1,7 @@
 import { CHASE_ROUTE, CHASE_BLOCKS, CHASE_LAYOUT_REVISION } from '../config/chase-layout.mjs';
 import { HOME, atHomeApproach, atHomeArrival } from '../config/home-layout.js';
+import {MOVING_CHARACTER_ASSETS} from '../config/scene-assets.mjs';
+import {attachMovingCharacter} from '../characters/moving-character.js';
 // Chase scene: route checkpoints and pursuit, plus the edition-specific nightmare beats.
 // Normal uses the scripted lanes; Extra adds looping, hiding, and the transition into the void.
 import * as THREE from 'three';
@@ -670,7 +672,11 @@ export function buildNightmare(ctx) {
   }
   let referenceData = null;
   const ready = loadChaseReference({root,buildings,statics,grounds,obstacles,route:ROUTE,laundry,lanes,placeholderWires,blockRegions})
-    .then(data => { referenceData=data; ctx.refreshColliders(); return data; });
+    .then(async data => {
+      referenceData=data;
+      await Promise.all(police.map((p,i)=>attachMovingCharacter(p,{url:MOVING_CHARACTER_ASSETS.police,height:p.userData.police.height,phase:i*.7,police:true})));
+      ctx.refreshColliders();return data;
+    });
   function setPhase(p) {
     if(S.phase!==p)ui.clearGuidance();
     S.phase = p;

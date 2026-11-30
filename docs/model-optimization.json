@@ -217,6 +217,96 @@
       "animations": [],
       "sourceInput": "_raw_assets/characters/converted/brother.glb",
       "preserveTinyTransforms": true
+    },
+    {
+      "input": "public/models/characters/elder.glb",
+      "preserveTinyTransforms": true,
+      "output": "public/models/characters/elder.glb",
+      "before": 899764,
+      "after": 373228,
+      "version": "ba333480c575d5e4",
+      "verification": {
+        "nodes": 120,
+        "maxLocalPositionError": 0.000007748603820800781,
+        "transformsPreserved": true,
+        "triangleCountsPreserved": true
+      },
+      "textureBudgets": {
+        "512": 3
+      },
+      "nodes": 120,
+      "meshes": 10,
+      "triangles": 10617,
+      "textures": 3,
+      "textureMiBWithMipmaps": 3
+    },
+    {
+      "input": "public/models/characters/crowd-man.glb",
+      "preserveTinyTransforms": true,
+      "output": "public/models/characters/crowd-man.glb",
+      "before": 7788972,
+      "after": 1615744,
+      "version": "9b4c1bd4e8eccfe1",
+      "verification": {
+        "nodes": 102,
+        "maxLocalPositionError": 0.000013560056686401367,
+        "transformsPreserved": true,
+        "triangleCountsPreserved": true
+      },
+      "textureBudgets": {
+        "512": 12,
+        "1024": 2
+      },
+      "nodes": 102,
+      "meshes": 11,
+      "triangles": 32499,
+      "textures": 14,
+      "textureMiBWithMipmaps": 23
+    },
+    {
+      "input": "public/models/characters/woman.glb",
+      "preserveTinyTransforms": true,
+      "output": "public/models/characters/woman.glb",
+      "before": 6154640,
+      "after": 1265000,
+      "version": "ac3e81024d36b71c",
+      "verification": {
+        "nodes": 96,
+        "maxLocalPositionError": 0.00002682209014892578,
+        "transformsPreserved": true,
+        "triangleCountsPreserved": true
+      },
+      "textureBudgets": {
+        "512": 9,
+        "1024": 3
+      },
+      "nodes": 96,
+      "meshes": 12,
+      "triangles": 32053,
+      "textures": 12,
+      "textureMiBWithMipmaps": 25
+    },
+    {
+      "input": "public/models/characters/police.glb",
+      "preserveTinyTransforms": true,
+      "output": "public/models/characters/police.glb",
+      "before": 8939304,
+      "after": 4202884,
+      "version": "603f26ebfae6523d",
+      "verification": {
+        "nodes": 81,
+        "maxLocalPositionError": 0.000012636184692382812,
+        "transformsPreserved": true,
+        "triangleCountsPreserved": true
+      },
+      "textureBudgets": {
+        "512": 3
+      },
+      "nodes": 81,
+      "meshes": 6,
+      "triangles": 75885,
+      "textures": 3,
+      "textureMiBWithMipmaps": 4
     }
   ]
 }
