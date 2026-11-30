@@ -4,6 +4,8 @@ import { buildOptions } from './build-options.mjs';
 import { readCompleteFile } from './read-complete-file.mjs';
 
 const suites = {
+  begging: [['dev/tests/gameplay/physical-actions-test.mjs'],['dev/tests/xr/physical-vr-test.mjs','begging-only']],
+  'market-stationary': [['dev/tests/gameplay/market-recovery-test.mjs'],['dev/tests/gameplay/market-stationary-test.mjs']],
   'market-police-assets': [['dev/tests/characters/market-police-assets-test.mjs']],
   'moving-preview': [['dev/tests/characters/moving-preview-test.mjs']],
   'chase-corners': [['dev/tests/gameplay/chase-corner-walls-test.mjs']],

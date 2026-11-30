@@ -608,8 +608,6 @@ $('#hints').addEventListener('change', (e) => {
   settings.hints = e.target.checked;
   saveSettings();
 });
-$('#vr-seated-alternative').checked=settings.vrSeatedAlternative;
-$('#vr-seated-alternative').addEventListener('change',e=>{settings.vrSeatedAlternative=e.target.checked;saveSettings();});
 
 async function begin(direct=false) {
   if (mode !== 'title') return;

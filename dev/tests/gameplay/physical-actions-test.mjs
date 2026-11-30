@@ -27,14 +27,14 @@ function pose(drop=0,extended=true,origin=0,bodyHeight=1.65){
 }
 for(const [height,origin]of[[1.65,0],[1.15,-1.15],[2.0,3]]){
  const gate=new BeggingPosture();gate.reset(pose(0,true,origin,height));let p=pose(0,true,origin,height);
- p.hands.forEach(h=>h.position.y-=.5);for(let i=0;i<200;i++)assert.equal(gate.update(p,.02),false,'lowered controllers while standing rejected');
- p=pose(height*.25,false,origin,height);for(let i=0;i<100;i++)assert.equal(gate.update(p,.02),false,'sitting without extended hands rejected');
- p=pose(height*.25,true,origin,height);p.hands[1].tracked=false;for(let i=0;i<100;i++)assert.equal(gate.update(p,.02),false);
- p.hands[1].tracked=true;for(let i=0;i<20;i++)assert.equal(gate.update(p,.02),false,'brief posture rejected');
- for(let i=0;i<30;i++)gate.update(p,.02);assert.equal(gate.ready,true);
- p.forward.set(1,0,0);p.right.set(0,0,1);assert.equal(gate.update(p,.02),true,'looking around retains the calibrated forward posture');
+ p.hands.forEach(h=>{h.position.y-=.5;h.trigger=1;});for(let i=0;i<200;i++)assert.equal(gate.update(p,.02,true),false,'standing buttons and lowered controllers cannot bypass posture, even with legacy setting');
+ p=pose(height*.25,false,origin,height);for(let i=0;i<100;i++)assert.equal(gate.update(p,.02),false,'sitting without buttons rejected');
+ p.hands.forEach(h=>h.trigger=1);p.hands[1].tracked=false;for(let i=0;i<100;i++)assert.equal(gate.update(p,.02),false,'both tracked controllers required');
+ gate.reset(p);p.hands[1].tracked=true;for(let i=0;i<20;i++)assert.equal(gate.update(p,.02),false,'brief head drop rejected');
+ for(let i=0;i<30;i++)gate.update(p,.02);assert.equal(gate.ready,true,'sustained lowered headset plus both buttons');
+ p.hands[0].trigger=0;assert.equal(gate.update(p,.02),false,'one released button immediately gates progress');p.hands[0].trigger=1;assert.equal(gate.update(p,.02),true,'confirmed seated posture retained while buttons release');
+ p.headLocal.y=gate.baseline;assert.equal(gate.update(p,.02),false,'standing with held buttons rejected');
  gate.update({valid:false},.02);assert.equal(gate.ready,false);
+ gate.reset();assert.equal(gate.update({...p,standingHeadY:undefined},.02),false,'missing calibration fails closed');assert.equal(gate.update({...p,headLocal:undefined},.02),false,'missing tracking fails closed');
 }
-const access=new BeggingPosture(),p=pose();access.reset(p);p.hands.forEach(h=>h.trigger=1);for(let i=0;i<110;i++)access.update(p,.02);assert.equal(access.accessible,true);assert.equal(access.ready,true);
-const single=new BeggingPosture();single.reset(pose());const one=pose();one.hands[0].tracked=false;one.hands[1].trigger=1;for(let i=0;i<45;i++)single.update(one,.02,true);assert.equal(single.ready,true);
-console.log('PASS begging: standing false positives, both hands, timing, short/tall users and shifted origins, tracking loss, deliberate/one-hand accessible alternatives');
+console.log('PASS begging: sustained headset drop AND two held triggers, standing/hands-only/legacy bypass rejection, release, lost tracking, short/tall users and shifted origins');

@@ -148,6 +148,13 @@ export class Hands {
         pose = [Math.max(sq, tr) * 0.95, sq * 0.95, sq, sq, Math.max(sq, tr) * 0.7].map((c, j) =>
           Math.max(c, HAND_POSES.relax[j] * 0.6),
         );
+        // Scene 2's deliberate begging gesture; all other VR hands stay tracked.
+        if(h.spec?.key==='cup'){
+          this._target(h,tp,tq);
+          h.pos.lerp(tp,Math.min(1,h.k+dt/.3));
+          h.quat.slerp(tq,Math.min(1,h.k+dt/.3));
+          h.k=Math.min(1,h.k+dt/.3);pose=HAND_POSES.cup;
+        }
         h.mesh.visible = true;
         h.shown = true;
       } else {

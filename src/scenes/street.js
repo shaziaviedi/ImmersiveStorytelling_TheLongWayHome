@@ -557,6 +557,8 @@ export function buildStreet(ctx) {
   });
   chaiMan.position.set(25.5, 0, -3.3);
   root.add(chaiMan);
+  chaiMan.name='chai-vendor';chaiMan.updateMatrixWorld(true);
+  const chaiHeight=new THREE.Box3().setFromObject(chaiMan).getSize(new THREE.Vector3()).y;
   {
     const g = new THREE.Group();
     g.position.set(36.6, 0, -2.6);
@@ -606,6 +608,7 @@ export function buildStreet(ctx) {
   seller.position.set(29, 0, 6.55);
   seller.rotation.y = Math.PI;
   root.add(seller);
+  seller.name='produce-seller';
   // scrap heap by the wall: cloth thrown out by the factories
   const heap = new THREE.Group();
   heap.position.set(23.2, 0, -3.3);
@@ -689,7 +692,7 @@ export function buildStreet(ctx) {
   const marketPlaceholders = new THREE.Group();marketPlaceholders.name='market-placeholder-visuals';root.add(marketPlaceholders);
   const preserved = new Set([food,tailor,heap,carton,vendor,tailorMan,chaiMan,seller,dust,...kids,...counted]);
   for(const o of [...root.children])if(!laneChildren.has(o)&&o!==marketPlaceholders&&!preserved.has(o))marketPlaceholders.attach(o);
-  let referenceData = null,crowdNav=null,crowdMotor=null;
+  let referenceData = null,crowdNav=null,crowdMotor=null,policeNav=null;
   const ready = (async()=>{
     referenceData=await loadStreetReference(root,{food,tailor,parcel,heap,carton,laneLots,laneHangings,foodItem:ctx.foodItem});
     marketPlaceholders.visible=false;
@@ -709,6 +712,15 @@ export function buildStreet(ctx) {
     }
     const types=[MOVING_CHARACTER_ASSETS.elder,MOVING_CHARACTER_ASSETS.man,MOVING_CHARACTER_ASSETS.woman];
     await Promise.all(walkers.filter(w=>!w.userData.idle).map((w,i)=>attachMovingCharacter(w,{url:types[i%3],height:w.userData.characterHeight,phase:i*.37})));
+    await Promise.all([
+      replaceCharacter(chaiMan,{url:CHARACTER_ASSETS.vendor,height:chaiHeight,phase:.6}),
+      replaceCharacter(seller,{url:CHARACTER_ASSETS.mother,height:1.68,pose:'seated'}),
+      ...walkers.filter(w=>w.userData.idle).map((w,i)=>attachMovingCharacter(w,{url:i===0?MOVING_CHARACTER_ASSETS.woman:MOVING_CHARACTER_ASSETS.man,height:w.userData.characterHeight,phase:i*.8})),
+    ]);
+    walkers.filter(w=>w.userData.idle).forEach((w,i)=>{w.name=i===0?'stallside-woman':'stallside-man';w.rotation.y=Math.atan2(31-w.position.x,4-w.position.z);});
+    for(const [actor,source]of [[chaiMan,'chai vendor'],[seller,'produce vendor']]){const b=actor.userData.characterRig.bounds();colliders.push({minX:b.min.x,maxX:b.max.x,minZ:b.min.z,maxZ:b.max.z,source});}
+    const stationaryBodies=walkers.filter(w=>w.userData.idle).map(w=>{const b=w.userData.movingVisual.rig.bounds();return{minX:b.min.x,maxX:b.max.x,minZ:b.min.z,maxZ:b.max.z,source:w.name};});
+    policeNav=marketNavigation([...colliders,...referenceData.npcObstacles,...stationaryBodies],{minX:ALLEY.x0+.5,maxX:x1+.8,minZ:MARKET.z0,maxZ:MARKET.z1,radius:.42});
     ctx.refreshColliders();
   })();
 
@@ -734,13 +746,14 @@ export function buildStreet(ctx) {
     f.userData.walk = 0;
     f.userData.idle = true;
     root.add(f);
+    f.updateMatrixWorld(true);f.userData.characterHeight=new THREE.Box3().setFromObject(f).getSize(new THREE.Vector3()).y;
     walkers.push(f);
   });
 
   function installCrowdNavigation(){
     const reserve=(x,z,w,d,source)=>({minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,source});
     const reservations=[reserve(28,9.15,2.4,2.6,'seller approach'),reserve(31,-.8,1.6,1.4,'food interaction'),reserve(23.3,-1.9,1.5,1.2,'scrap pickup'),reserve(BEG.x,BEG.z-1.4,1.8,1.8,'begging approach'),reserve(29,6.55,1.2,1.2,'produce seller')];
-    crowdNav=marketNavigation([...referenceData.npcObstacles,...reservations]);
+    crowdNav=marketNavigation([...referenceData.npcObstacles,...reservations],{radius:.42});
     crowdMotor=new MarketCrowd(walkers,crowdNav);
     referenceData.pedestrianReservations=reservations;
   }
@@ -870,6 +883,7 @@ export function buildStreet(ctx) {
     });
     police.forEach((p, i) => {
       p.position.set(25.6 + i * 0.95, 0, 9.2 + i * 0.35);
+      if(policeNav){const occupied=[...walkers,...police.slice(0,i)],available=policeNav.cells.filter(q=>occupied.every(o=>Math.hypot(q.x-o.position.x,q.z-o.position.z)>.8)),safe=available.reduce((a,b)=>Math.hypot(b.x-p.position.x,b.z-p.position.z)<Math.hypot(a.x-p.position.x,a.z-p.position.z)?b:a,available[0]||policeNav.project(p.position));p.position.x=safe.x;p.position.z=safe.z;}
       p.rotation.y = 2.2 + i * 1.9;
       p.userData.walk = 0;
     });
@@ -954,7 +968,7 @@ export function buildStreet(ctx) {
       });
     } else if (ph === 'begging' || ph === 'sitting') {
       // cupped hands held out in front (hold E)
-      const out = (player.keys.KeyE || S.xrBeg) && ph === 'begging';
+      const out = (player.xr ? S.xrBeg : player.keys.KeyE || S.xrBeg) && ph === 'begging';
       bagCtl.stow = 1; // the bag is set down while you sit: it must not pull your hand back to it
       // out: cupped hands held out, side by side with a small gap (never overlapping)
       [0, 1].forEach((i) => {
@@ -982,7 +996,7 @@ export function buildStreet(ctx) {
   function update(dt, t, active = true) {
     // the square lives whether or not you're looking
     player.headWorld(head);
-    if(crowdMotor)crowdMotor.update(dt,head);
+    if(crowdMotor)crowdMotor.update(dt,head,police.filter(p=>p.visible));
     walkers.forEach(w=>{
       const u=w.userData;
       if(u.movingVisual)u.movingVisual.update(dt,!!u.walk);
@@ -1000,7 +1014,8 @@ export function buildStreet(ctx) {
       sp.scale.setScalar(0.2 + f * 0.4);
     });
     [vendor,tailorMan].forEach(f=>{const rig=f.userData.characterRig;if(rig)rig.update(dt,f,f===vendor&&S.phase==='stealing'&&S.t>1?'point':f===tailorMan&&S.phase==='refused'?'dismiss':null);else animateIdle(f,t,dt);});
-    animateIdle(chaiMan,t,dt);
+    if(chaiMan.userData.characterRig)chaiMan.userData.characterRig.update(dt,chaiMan);
+    else animateIdle(chaiMan,t,dt);
     swing.forEach((c, i) => {
       c.rotation.x = 0.08 * Math.sin(t * 1.1 + i * 1.3);
       c.rotation.z = 0.04 * Math.sin(t * 0.8 + i);
@@ -1018,7 +1033,12 @@ export function buildStreet(ctx) {
       }
       p.needsUpdate = true;
     }
-    if (S.phase === 'idle' || S.phase === 'done' || !active) {posture.confirm=0;posture.ready=false;S.xrBeg=false;postureFeedback.visible=false;return;}
+    if(active&&player.xr&&['sitting','begging'].includes(S.phase)&&player.xrMove.lengthSq()>.1&&!ctx.xrInput?.hands?.some(h=>h.trigger>.1)){
+      S.beg=0;S.xrBeg=false;posture.reset();bagCtl.stow=0;hands.hide();player.canMove=true;
+      walkers.forEach(w=>{w.userData.look=0;w.userData.lookPitch=0;});setPhase('toBeg');
+      hint('Begging cancelled. Return when comfortable.',5);return;
+    }
+    if (S.phase === 'idle' || S.phase === 'done' || !active) {posture.confirm=0;posture.seated=false;posture.ready=false;S.xrBeg=false;if(player.xr&&['sitting','begging'].includes(S.phase))S.beg=0;postureFeedback.visible=false;return;}
 
     S.t += dt;
     S.idle += dt;
@@ -1107,7 +1127,7 @@ export function buildStreet(ctx) {
           bagCtl.stow = 1;
           if(player.xr){
             player.xrPostureLock=true;posture.reset(ctx.xrInput);
-            hint(player.settings.vrSeatedAlternative?'Accessible begging: stay comfortable and hold either trigger to hold out your hands':'Lower yourself onto a stable seat, then extend both hands · or hold both triggers for an accessible alternative',15);
+            hint('Sit or kneel down, then hold both controller buttons to extend your hands.',15);
           }
         }
         const k = ease(Math.min(1, S.t / 1.2));
@@ -1117,12 +1137,12 @@ export function buildStreet(ctx) {
           player.yaw = lerp(S.fromYaw, 0, k);
           player.pitch = lerp(player.pitch, -0.05, k);
         }
-        const ready=!player.xr||posture.update(ctx.xrInput,dt,player.settings.vrSeatedAlternative);
+        const ready=!player.xr||posture.update(ctx.xrInput,dt);
         postureFeedback.visible=player.xr;postureFeedback.material.opacity=Math.min(.45,posture.confirm*.45);
         if (S.t > 1.3 && ready) {
           setPhase('begging');
           hint(
-            player.xr ? (posture.accessible?'Keep either trigger held to hold out your hands':'Posture ready · keep both hands gently extended') : 'Hold E to hold out your hands',
+            player.xr ? 'Keep both controller buttons held while sitting or kneeling.' : 'Hold E to hold out your hands',
             3,
           );
         }
@@ -1130,11 +1150,12 @@ export function buildStreet(ctx) {
       }
       case 'begging': {
         const wasReady=S.xrBeg;
-        const holding = player.xr?posture.update(ctx.xrInput,dt,player.settings.vrSeatedAlternative):player.keys.KeyE||S.xrBeg;
-        if(player.xr&&wasReady&&!holding)hint(posture.accessible?'Hold either trigger to continue':'Sit comfortably and extend both hands to continue',6);
+        const holding = player.xr?posture.update(ctx.xrInput,dt):player.keys.KeyE||S.xrBeg;
+        if(player.xr&&wasReady&&!holding)hint('Sit or kneel down, then hold both controller buttons to extend your hands.',8);
         if(player.xr&&!wasReady&&holding&&S.t>1)ui.clearGuidance();
         S.xrBeg=player.xr&&holding;
         postureFeedback.visible=player.xr;postureFeedback.material.opacity=holding ? .4 : Math.min(.25,posture.confirm*.3);
+        if(player.xr&&!holding)S.beg=0;
         if (holding) {
           S.beg += dt;
           S.idle = 0;
@@ -1162,13 +1183,12 @@ export function buildStreet(ctx) {
           if(player.xr){
             const input=ctx.xrInput;
             if(!input?.valid)break;
-            if(!posture.accessible&&input.headLocal.y<posture.baseline-posture.uprightDrop){
-              posture.update(input,dt,player.settings.vrSeatedAlternative);
-              if(!S.riseHint){hint('Rise when comfortable · or hold both triggers to continue seated',15);S.riseHint=true;}
-              if(!posture.accessible)break;
+            if(!Number.isFinite(posture.baseline)||!Number.isFinite(input.headLocal?.y)||input.headLocal.y<posture.baseline-posture.uprightDrop){
+              if(!S.riseHint){hint('Rise when comfortable to continue.',15);S.riseHint=true;}
+              break;
             }
             player.xrPostureLock=false;
-            // Preserve the standing calibration even when continuing seated.
+            // Standing back up never changes the established XR calibration.
           }
           player.canMove = true;
           vendor.rotation.y = Math.PI; // the vendor has turned away to serve someone
@@ -1233,7 +1253,7 @@ export function buildStreet(ctx) {
         }
         break;
       case 'flee': {
-        pursuit.update(dt);
+        pursuit.update(dt,{navigation:policeNav,colliders:[...colliders,...referenceData.npcObstacles],radius:.42,bodies:[...walkers,...police]});
         S.idle = 0;
         // the run: the heart keeps pounding, the market falls behind, the light starts to go —
         // so the nightmare that follows grows out of this instead of switching on
@@ -1264,7 +1284,7 @@ export function buildStreet(ctx) {
   }
   function remind() {
     if(player.xr&&['sitting','begging'].includes(S.phase)){
-      hint(posture.accessible?'Accessible mode: hold either trigger':'Lower onto a stable seat and extend both hands · or hold both triggers for an alternative',8);return;
+      hint('Sit or kneel down, then hold both controller buttons to extend your hands.',8);return;
     }
     const m = {
       toStall: 'Find the food stall (look for the glow)',
@@ -1309,9 +1329,9 @@ export function buildStreet(ctx) {
     root,
     ready,
     get referenceData() { return referenceData; },
-    anchors: { food, tailor, parcel, heap, carton, vendor, tailorMan, seller },
+    anchors: { food, tailor, parcel, heap, carton, vendor, tailorMan, chaiMan, seller },
     marketPlaceholders,
-    crowd:{walkers,get navigation(){return crowdNav;},get motor(){return crowdMotor;}},
+    crowd:{walkers,get navigation(){return crowdNav;},get motor(){return crowdMotor;},get policeNavigation(){return policeNav;}},
     update,
     start,
     stop,
@@ -1337,9 +1357,10 @@ export function buildStreet(ctx) {
       if(!player.xr)S.xrBeg = v;
     },
     get beggingPosture(){return posture;},
-    suspendXR(){posture.confirm=0;posture.choice=0;posture.ready=false;S.xrBeg=false;postureFeedback.visible=false;},
+    suspendXR(){posture.confirm=0;posture.seated=false;posture.ready=false;S.xrBeg=false;if(['sitting','begging'].includes(S.phase))S.beg=0;postureFeedback.visible=false;},
     skip() {
       const p = S.phase;
+      if(player.xr&&['sitting','begging','standUp'].includes(p))return;
       if (p === 'toStall') {
         player.place(31, -0.8, 0, 1.52);
         setPhase('counting');

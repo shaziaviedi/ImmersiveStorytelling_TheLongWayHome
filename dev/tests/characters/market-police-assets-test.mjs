@@ -6,7 +6,7 @@ try{
  await page.goto(TEST_URL+'/?debug&q=low&dtmax=.1');await page.waitForFunction(()=>window.__tlwh?.built===5,null,{timeout:240000});
  const market=await page.evaluate(async()=>{
   const w=window.__tlwh;await w.startScene(2);const s=w.world,V=w.camera.position.constructor,fail=[],check=(v,m)=>{if(!v)fail.push(m);},movers=s.crowd.walkers.filter(a=>!a.userData.idle),types={};
-  check(s.crowd.walkers.length===17&&movers.length===15,'original population');check(s.crowd.walkers.filter(a=>a.userData.idle).every(a=>!a.userData.movingVisual),'stationary bystanders preserved');
+  check(s.crowd.walkers.length===17&&movers.length===15,'original population');check(s.crowd.walkers.filter(a=>a.userData.idle).every(a=>a.userData.movingVisual),'stationary count preserved with realistic standing visuals');
   for(const a of movers){const m=a.userData.movingVisual;check(!!m,'moving realistic model');types[m.url]=(types[m.url]||0)+1;check(m.old.every(({object})=>!object.visible),'old visual hidden');check(m.height>2.1&&m.height<2.6,'established adult proportions');check(m.metadata.rootMotionRemoved,'in-place clip');check(m.rig.stats.clips.length===2,'walk and stand');
    if(m.url.includes('woman')){const names=[];m.rig.model.traverse(o=>{if(o.isMesh)for(const mat of Array.isArray(o.material)?o.material:[o.material])names.push(mat.name);});check(!names.includes('Kurta')&&names.some(n=>n.startsWith('Skirt'))&&names.some(n=>n.startsWith('Blouse')),'selected sari, excluded green dress');}
   }
