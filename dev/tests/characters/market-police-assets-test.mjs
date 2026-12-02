@@ -6,11 +6,11 @@ try{
  await page.goto(TEST_URL+'/?debug&q=low&dtmax=.1');await page.waitForFunction(()=>window.__tlwh?.built===5,null,{timeout:240000});
  const market=await page.evaluate(async()=>{
   const w=window.__tlwh;await w.startScene(2);const s=w.world,V=w.camera.position.constructor,fail=[],check=(v,m)=>{if(!v)fail.push(m);},movers=s.crowd.walkers.filter(a=>!a.userData.idle),types={};
-  check(s.crowd.walkers.length===17&&movers.length===15,'original population');check(s.crowd.walkers.filter(a=>a.userData.idle).every(a=>a.userData.movingVisual),'stationary count preserved with realistic standing visuals');
+  check(s.crowd.walkers.length===14&&movers.length===12,'reduced moving population');check(s.crowd.walkers.filter(a=>a.userData.idle).every(a=>a.userData.movingVisual),'stationary count preserved with realistic standing visuals');
   for(const a of movers){const m=a.userData.movingVisual;check(!!m,'moving realistic model');types[m.url]=(types[m.url]||0)+1;check(m.old.every(({object})=>!object.visible),'old visual hidden');check(m.height>2.1&&m.height<2.6,'established adult proportions');check(m.metadata.rootMotionRemoved,'in-place clip');check(m.rig.stats.clips.length===2,'walk and stand');
    if(m.url.includes('woman')){const names=[];m.rig.model.traverse(o=>{if(o.isMesh)for(const mat of Array.isArray(o.material)?o.material:[o.material])names.push(mat.name);});check(!names.includes('Kurta')&&names.some(n=>n.startsWith('Skirt'))&&names.some(n=>n.startsWith('Blouse')),'selected sari, excluded green dress');}
   }
-  check(Object.values(types).length===3&&Object.values(types).every(n=>n===5),'five of each selected type');
+  check(Object.values(types).length===3&&Object.values(types).every(n=>n===4),'four of each selected type');
   const a=movers[0],model=a.userData.movingVisual,origin=a.position.clone(),start=model.rig.action.time;for(let i=0;i<100;i++){s.update(.02,i*.02,false);}check(model.rig.action.time!==start,'actual path movement advances gait');
   for(const a of movers){const m=a.userData.movingVisual,hip=m.rig.model.getObjectByName('Hips').getWorldPosition(new V());check(Math.hypot(hip.x-a.position.x,hip.z-a.position.z)<.01,'hips stay on navigation body');const b=m.rig.bounds();check(b.min.y>=-.045&&b.min.y<.045,'grounded moving soles '+b.min.y);}
   check(s.anchors.vendor.userData.characterSource==='models/characters/kurta.glb'&&s.anchors.tailorMan.userData.characterSource==='models/characters/kurta.glb','stationary sellers unchanged');
@@ -19,7 +19,7 @@ try{
   check(sign.canvas.width/sign.canvas.height===sign.aspect,'sign texture ratio preserved');
   for(const [phase,label,next]of[['toStall','Buy food','counting'],['toScraps','Pick up the scraps','scrapping'],['toTailor','Sell the scraps','refused'],['toBeg','Sit down','sitting'],['toSteal','Take it','stealing']]){s.S.phase=phase;const t=w.interactor.targets.find(t=>t.label===label&&t.enabled());check(!!t,label+' target');t?.onPress();check(s.phase===next,label+' callback');}
   return{fail,types,links,npcCount:s.crowd.walkers.length};
- });assert.deepEqual(market.fail,[]);console.log('PASS attached roti sign, five each elder/man/sari walkers, unchanged sellers/navigation/population and story callbacks',market);
+ });assert.deepEqual(market.fail,[]);console.log('PASS attached roti sign, four each elder/man/sari walkers, preserved sellers/navigation and reduced moving population and story callbacks',market);
  for(const[name,x,z,yaw,pitch]of[['front',31,.4,0,.2],['left',29.3,.8,-.67,.18],['right',32.7,.8,.67,.18],['approach',31,2,0,.12]]){
   await page.evaluate(async({x,z,yaw,pitch})=>{const w=window.__tlwh;await w.startScene(2);w.world.S.phase='idle';w.world.crowd.walkers.forEach(a=>a.visible=false);w.player.place(x,z,yaw,1.52);w.player.pitch=pitch;w.player.canMove=false;w.player.apply(0);document.querySelector('#title').style.display='none';w.ui.fade(false);},{x,z,yaw,pitch});await page.screenshot({path:ARTIFACT_DIR+'/roti-attached-'+name+'.png',timeout:120000});
  }

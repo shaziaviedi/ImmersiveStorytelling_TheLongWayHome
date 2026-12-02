@@ -11,7 +11,7 @@ try{
   check(produce.userData.characterSource==='models/characters/mother.glb'&&produce.userData.characterRig.stats.pose==='seated','produce uses shared seated mother');check(produce.position.x===29&&produce.position.z===6.55&&produce.rotation.y===Math.PI,'produce anchor preserved');
   check(produce.userData.characterRig.model!==homeRig.model&&produce.userData.characterRig.model.getObjectByName('mixamorigHips_067')!==homeRig.model.getObjectByName('mixamorigHips_067'),'independent mother skeleton');check(homeRig.stats.standingHeight===1.68,'Home mother scale unchanged');
   for(const a of[chai,produce]){check(a.children.length===1,'old stallkeeper mesh removed');const b=a.userData.characterRig.bounds();check(Math.abs(b.min.y)<.02,'stallkeeper floor alignment');}
-  check(standing.length===2&&s.crowd.walkers.length===17&&s.crowd.walkers.filter(a=>!a.userData.idle).length===15,'population preserved');
+  check(standing.length===2&&s.crowd.walkers.length===14&&s.crowd.walkers.filter(a=>!a.userData.idle).length===12,'population preserved');
   for(const[i,a]of standing.entries()){check(a.userData.movingCharacter===(i===0?'models/characters/woman.glb':'models/characters/crowd-man.glb'),'correct standing model');const toward=new V(31-a.position.x,0,4-a.position.z).normalize(),forward=new V(0,0,1).applyQuaternion(a.quaternion);check(forward.dot(toward)>.99,'stationary character faces open plaza');}
   const nav=s.crowd.navigation,walkers=s.crowd.walkers,cycles=new Map(walkers.map(a=>[a,a.userData.cycles]));let invalid=0,minimum=Infinity,blockedWalking=0;
   const bad=walkers[0];bad.userData.path=[{x:bad.position.x,z:bad.position.z},{x:28,z:11.45}];bad.userData.seg=1;bad.userData.wait=0;

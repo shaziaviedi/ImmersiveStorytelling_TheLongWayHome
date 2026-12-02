@@ -15,8 +15,8 @@ import * as THREE from 'three';
 import { M, G, Batcher, lerp, ease, clamp, damp } from '../world/builders.js';
 import { T, texMat, facadeMat } from '../world/city.js';
 
-export function buildLanes(ctx, root, say, onOpened) {
-  const { audio, ui, player, pursuit, interactor, camera } = ctx;
+export function buildLanes(ctx, root, say, onOpened, audio=ctx.audio) {
+  const { ui, player, pursuit, interactor, camera } = ctx;
   const g = new THREE.Group();
   g.name = 'lanes';
   root.add(g);
@@ -518,7 +518,7 @@ export function buildLanes(ctx, root, say, onOpened) {
   }
   let snd = {};
   function stopSounds() {
-    Object.values(snd).forEach((s) => s && s.stop && s.stop());
+    audio.stopAll(Object.values(snd));
     snd = {};
   }
   function start(on) {

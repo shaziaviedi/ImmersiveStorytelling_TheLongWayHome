@@ -4,6 +4,9 @@ import { buildOptions } from './build-options.mjs';
 import { readCompleteFile } from './read-complete-file.mjs';
 
 const suites = {
+  'home-transition': [['dev/tests/gameplay/scene-audio-test.mjs'],['dev/tests/gameplay/home-transition-test.mjs']],
+  'home-transition-vr': [['dev/tests/gameplay/home-transition-test.mjs','vr']],
+  'begging-short': [['dev/tests/xr/physical-vr-test.mjs','begging-only','short']],
   begging: [['dev/tests/gameplay/physical-actions-test.mjs'],['dev/tests/xr/physical-vr-test.mjs','begging-only']],
   'market-stationary': [['dev/tests/gameplay/market-recovery-test.mjs'],['dev/tests/gameplay/market-stationary-test.mjs']],
   'market-police-assets': [['dev/tests/characters/market-police-assets-test.mjs']],
@@ -12,6 +15,7 @@ const suites = {
   'spawn-ending': [['dev/tests/presentation/ending-timing-test.mjs'],['dev/tests/gameplay/spawn-ending-test.mjs','vr'],['dev/tests/gameplay/spawn-ending-test.mjs']],
   characters: [['dev/tests/characters/character-integration-test.mjs']],
   'character-preview': [['dev/tests/characters/character-preview-test.mjs']],
+  'market-crowd-vr': [['dev/tests/gameplay/market-crowd-browser-test.mjs','vr']],
   'market-crowd': [['dev/tests/gameplay/market-crowd-test.mjs'],['dev/tests/gameplay/market-crowd-browser-test.mjs']],
   'height-sewing': [['dev/tests/xr/xr-height-test.mjs'],['dev/tests/gameplay/physical-actions-test.mjs'],['dev/tests/xr/height-sewing-vr-test.mjs']],
   'home-entry': [['dev/tests/gameplay/home-entry-test.mjs']],

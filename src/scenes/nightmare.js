@@ -1,3 +1,4 @@
+import {sceneAudio} from '../systems/scene-audio.mjs';
 import { CHASE_ROUTE, CHASE_BLOCKS, CHASE_LAYOUT_REVISION } from '../config/chase-layout.mjs';
 import { HOME, atHomeApproach, atHomeArrival } from '../config/home-layout.js';
 import {MOVING_CHARACTER_ASSETS} from '../config/scene-assets.mjs';
@@ -39,7 +40,8 @@ const CHECKPOINTS = [
 const LOOP = { z0: -3.4, period: 8, trigger: 5.5 }; // the repeating lane (corridor 3)
 
 export function buildNightmare(ctx) {
-  const { scene, audio, player, ui, thread, bagCtl, lights, police, pursuit, camera, hands } = ctx;
+  const { scene, player, ui, thread, bagCtl, lights, police, pursuit, camera, hands } = ctx;
+  const audio=sceneAudio(ctx.audio);
   const extra = () => ctx.edition === 'extra'; // Extra edition: the loop, hiding the light, the collapse into the light
   const root = new THREE.Group();
   root.name = 'nightmare';
@@ -651,14 +653,14 @@ export function buildNightmare(ctx) {
     tmp = new THREE.Vector3();
   const hint = (t, s = 5) => ui.hint(t, s),
     thought = (t, s) => ui.thought(t, s);
-  const lanes = buildLanes(ctx, root, thought, () => tryHomeArrival());
+  const lanes = buildLanes(ctx, root, thought, () => tryHomeArrival(), audio);
   function tryHomeArrival(){
     if(extra()||S.phase!=='chase'||S.ended||lanes.doorShut||!atHomeArrival(player.collisionPosition(tmp)))return false;
     S.ended=true;S.captureGrace=0;S.hide='none';S.inLoop=false;S.sidestep=false;
-    setPhase('done');pursuit.clear();lanes.kill();walker.visible=false;
+    setPhase('done');audio.stop();pursuit.clear();lanes.kill();walker.visible=false;
     player.vel.set(0,0);player.xrMove.set(0,0,0);player.canMove=false;
     bagCtl.hugMode=false;thread.set(null);ctx.interactor.release();
-    audio.stopAll(sounds);sounds=[];snd={};bagLight.intensity=redLight.intensity=chaseLight.intensity=0;
+    sounds=[];snd={};bagLight.intensity=redLight.intensity=chaseLight.intensity=0;
     onEndFn&&onEndFn('home');return true;
   }
   {
@@ -788,6 +790,7 @@ export function buildNightmare(ctx) {
   }
   function start() {
     reset();
+    audio.start();
     startSounds();
     lanes.start(!extra());
     player.canMove = true; // it's a chase: you can always move here, however you arrived
@@ -809,7 +812,7 @@ export function buildNightmare(ctx) {
   }
   function stop() {
     const completed=S.ended&&S.phase==='done';
-    audio.stopAll(sounds);
+    audio.stop();
     sounds = [];
     snd = {};
     pursuit.stop();

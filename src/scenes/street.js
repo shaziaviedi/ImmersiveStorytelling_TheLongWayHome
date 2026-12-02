@@ -726,7 +726,7 @@ export function buildStreet(ctx) {
 
   // ---------- the crowd ----------
   const walkers = [];
-  for (let i = 0; i < 15; i++) {
+  for (let i = 0; i < 12; i++) {
     const w = makeWalker(i);w.visible=false;
     root.add(w);
     w.updateMatrixWorld(true);w.userData.characterHeight=new THREE.Box3().setFromObject(w).getSize(new THREE.Vector3()).y;
@@ -762,6 +762,8 @@ export function buildStreet(ctx) {
   // setPhase resets the phase-local clock; reset restores flags for a fresh playthrough.
   const S = { phase: 'idle', t: 0, idle: 0, beg: 0, ended: false };
   const posture=new BeggingPosture();
+  // Required physical instructions stay visible even if optional hints are off.
+  const beggingInstruction=()=>ui.text('hint',posture.seated?'Hold both controller buttons to extend your hands.':'Kneel or sit down on the floor to beg.',0);
   const postureFeedback=new THREE.Mesh(new THREE.RingGeometry(.21,.225,40),new THREE.MeshBasicMaterial({color:0xadcbb5,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));
   postureFeedback.rotation.x=-Math.PI/2;postureFeedback.position.set(BEG.x,.035,BEG.z);postureFeedback.visible=false;root.add(postureFeedback);
   const stallT = interactor.add({
@@ -882,9 +884,11 @@ export function buildStreet(ctx) {
       c.visible = false;
     });
     police.forEach((p, i) => {
-      p.position.set(25.6 + i * 0.95, 0, 9.2 + i * 0.35);
+      // The authored NW pole sits between the hardware and kirana storefronts.
+      const corner=referenceData.find('ElectricPole_NW').getWorldPosition(new THREE.Vector3());
+      p.position.set(corner.x + .9 + i * 1.2, 0, corner.z - .65 + i * .25);
       if(policeNav){const occupied=[...walkers,...police.slice(0,i)],available=policeNav.cells.filter(q=>occupied.every(o=>Math.hypot(q.x-o.position.x,q.z-o.position.z)>.8)),safe=available.reduce((a,b)=>Math.hypot(b.x-p.position.x,b.z-p.position.z)<Math.hypot(a.x-p.position.x,a.z-p.position.z)?b:a,available[0]||policeNav.project(p.position));p.position.x=safe.x;p.position.z=safe.z;}
-      p.rotation.y = 2.2 + i * 1.9;
+      p.rotation.y = Math.atan2(31-p.position.x,4-p.position.z);
       p.userData.walk = 0;
     });
     if (pursuit) pursuit.stop();
@@ -1127,7 +1131,7 @@ export function buildStreet(ctx) {
           bagCtl.stow = 1;
           if(player.xr){
             player.xrPostureLock=true;posture.reset(ctx.xrInput);
-            hint('Sit or kneel down, then hold both controller buttons to extend your hands.',15);
+            beggingInstruction();
           }
         }
         const k = ease(Math.min(1, S.t / 1.2));
@@ -1138,21 +1142,20 @@ export function buildStreet(ctx) {
           player.pitch = lerp(player.pitch, -0.05, k);
         }
         const ready=!player.xr||posture.update(ctx.xrInput,dt);
+        if(player.xr)beggingInstruction();
         postureFeedback.visible=player.xr;postureFeedback.material.opacity=Math.min(.45,posture.confirm*.45);
         if (S.t > 1.3 && ready) {
           setPhase('begging');
           hint(
-            player.xr ? 'Keep both controller buttons held while sitting or kneeling.' : 'Hold E to hold out your hands',
+            player.xr ? 'Hold both controller buttons to extend your hands.' : 'Hold E to hold out your hands',
             3,
           );
         }
         break;
       }
       case 'begging': {
-        const wasReady=S.xrBeg;
         const holding = player.xr?posture.update(ctx.xrInput,dt):player.keys.KeyE||S.xrBeg;
-        if(player.xr&&wasReady&&!holding)hint('Sit or kneel down, then hold both controller buttons to extend your hands.',8);
-        if(player.xr&&!wasReady&&holding&&S.t>1)ui.clearGuidance();
+        if(player.xr)beggingInstruction();
         S.xrBeg=player.xr&&holding;
         postureFeedback.visible=player.xr;postureFeedback.material.opacity=holding ? .4 : Math.min(.25,posture.confirm*.3);
         if(player.xr&&!holding)S.beg=0;
@@ -1168,7 +1171,8 @@ export function buildStreet(ctx) {
         if (S.beg > 0.5 && S.beg - dt <= 0.5) thought('Please…', 2.5);
         if (S.beg > 4.5 && S.beg - dt <= 4.5) thought("They don't even look down.", 3.5);
         if (S.beg > 9.5 && S.beg - dt <= 9.5) thought("It's like I'm not here.", 3.5);
-        if (S.beg > 13 || (!player.xr && S.t > 45)) {
+        if ((S.beg > 13 && (!player.xr || holding)) || (!player.xr && S.t > 45)) {
+          if(player.xr)ui.clearGuidance();
           setPhase('standUp');
           hands.hide();
         }
@@ -1284,7 +1288,7 @@ export function buildStreet(ctx) {
   }
   function remind() {
     if(player.xr&&['sitting','begging'].includes(S.phase)){
-      hint('Sit or kneel down, then hold both controller buttons to extend your hands.',8);return;
+      beggingInstruction();return;
     }
     const m = {
       toStall: 'Find the food stall (look for the glow)',

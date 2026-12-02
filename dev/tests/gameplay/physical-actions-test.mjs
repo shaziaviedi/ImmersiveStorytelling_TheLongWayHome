@@ -28,10 +28,13 @@ function pose(drop=0,extended=true,origin=0,bodyHeight=1.65){
 for(const [height,origin]of[[1.65,0],[1.15,-1.15],[2.0,3]]){
  const gate=new BeggingPosture();gate.reset(pose(0,true,origin,height));let p=pose(0,true,origin,height);
  p.hands.forEach(h=>{h.position.y-=.5;h.trigger=1;});for(let i=0;i<200;i++)assert.equal(gate.update(p,.02,true),false,'standing buttons and lowered controllers cannot bypass posture, even with legacy setting');
- p=pose(height*.25,false,origin,height);for(let i=0;i<100;i++)assert.equal(gate.update(p,.02),false,'sitting without buttons rejected');
+ p=pose(.3,false,origin,height);p.hands.forEach(h=>h.trigger=1);for(let i=0;i<100;i++)assert.equal(gate.update(p,.02),false,'shallow standing lean rejected');
+ p=pose(height*.5,false,origin,height);for(let i=0;i<100;i++)assert.equal(gate.update(p,.02),false,'sitting without buttons rejected');
  p.hands.forEach(h=>h.trigger=1);p.hands[1].tracked=false;for(let i=0;i<100;i++)assert.equal(gate.update(p,.02),false,'both tracked controllers required');
- gate.reset(p);p.hands[1].tracked=true;for(let i=0;i<20;i++)assert.equal(gate.update(p,.02),false,'brief head drop rejected');
- for(let i=0;i<30;i++)gate.update(p,.02);assert.equal(gate.ready,true,'sustained lowered headset plus both buttons');
+ gate.reset(p);p.hands[1].tracked=true;
+ for(let i=0;i<100;i++){p.headLocal.y=gate.baseline-height*.5+(i%2?-.12:.12);assert.equal(gate.update(p,.02),false,'moving lowered headset is not stable posture');}
+ p.headLocal.y=gate.baseline-height*.5;gate.reset(p);for(let i=0;i<20;i++)assert.equal(gate.update(p,.02),false,'brief head drop rejected');
+ for(let i=0;i<31;i++)gate.update(p,.02);assert.equal(gate.ready,true,'sustained lowered headset plus both buttons');
  p.hands[0].trigger=0;assert.equal(gate.update(p,.02),false,'one released button immediately gates progress');p.hands[0].trigger=1;assert.equal(gate.update(p,.02),true,'confirmed seated posture retained while buttons release');
  p.headLocal.y=gate.baseline;assert.equal(gate.update(p,.02),false,'standing with held buttons rejected');
  gate.update({valid:false},.02);assert.equal(gate.ready,false);

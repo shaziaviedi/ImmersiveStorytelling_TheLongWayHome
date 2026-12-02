@@ -56,7 +56,7 @@ export function createUI(settings, isXR) {
     'Hold the mouse button on the machine': 'Keep gripping · push the fabric forward through the needle',
     'Click the supervisor at his desk': 'Point at the supervisor · pull the trigger',
     'Click the door to go outside': 'Point at the door · pull the trigger',
-    'Hold E to hold out your hands': 'Sit or kneel down, then hold both controller buttons to extend your hands.',
+    'Hold E to hold out your hands': 'Kneel or sit down on the floor to beg.',
     'Hold the bag to your chest to hide the light and stay still':
       'Squeeze a grip to hug the bag and hide the light and stay still',
   };

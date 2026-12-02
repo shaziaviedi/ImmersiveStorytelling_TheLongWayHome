@@ -26,3 +26,25 @@ for(const [x,z,yaw,stature] of [[4.5,-3.5,1.3,1.8],[-2.8,3.2,-1.1,1.65],[5.5,-4.
  p.xrPoseOK=false;p.place(-6.64,1.91,0,1.52);assert.equal(p.xrPending.x,-6.64);const pending=p.xrPending;p.xrPoseOK=true;p.place(pending.x,pending.z,pending.yaw,pending.eye);assert.equal(p.xrPending,null);assert.ok(p.headWorld(new Vector3()).distanceTo(new Vector3(-6.64,1.52,1.91))<1e-8);
 }
 console.log('PASS production XR placement: arbitrary room origins/yaw, repeated and deferred spawns, no stale pending/movement, floor and collision-body alignment');
+
+// Use the production XR adapter: short floor-based users must not inherit the
+// avatar's fallback stature as their measured standing-head reference.
+const {XRRig}=await import('../../../src/systems/xr.js');
+const {BeggingPosture}=await import('../../../src/systems/physical/begging.mjs');
+for(const [height,origin,space]of [[1.0,0,'local-floor'],[1.15,0,'local-floor'],[1.65,0,'local-floor'],[2.1,0,'local-floor'],[1.65,-1.65,'local'],[1.65,3,'local']]){
+ let raw=height+origin;
+ const rig=Object.create(XRRig.prototype),dolly=new Group(),camera=new PerspectiveCamera();dolly.add(camera);
+ const pose=()=>({transform:{position:{x:0,y:raw,z:0}}});
+ Object.assign(rig,{heightAwaitingStart:false,height:new XRHeight(),refSpace:space,renderer:{xr:{getFrame:()=>({getViewerPose:pose}),getReferenceSpace:()=>({})}},camera,player:{dolly,xrPoseOK:true},active:true,blurred:false,endMode:false,hand:[],bodyHeight:1.65});
+ // Deliberately wrong rendered eye height: calibration and posture must use the
+ // live viewer pose, not camera/child-height offsets.
+ camera.position.y=.82;rig._calibrateHeight();
+ const scale=dolly.scale.y,floor=dolly.position.y;
+ assert.equal(rig.standingHeadY,raw);
+ const gate=new BeggingPosture(),sample=()=>({...rig.interactionPose(),hands:[{tracked:true,trigger:1},{tracked:true,trigger:1}]});
+ gate.reset(sample());for(let i=0;i<100;i++)assert.equal(gate.update(sample(),.02),false,'standing short user cannot pass using fallback height');
+ raw-=height*.55;rig._calibrateHeight();rig.recalibrate();assert.equal(rig.standingHeadY,height+origin,'kneeling never replaces standing reference');
+ for(let i=0;i<60;i++)gate.update(sample(),.02);assert.equal(gate.ready,true,'physical drop passes across tracking origins');
+ raw=height+origin;assert.equal(gate.update(sample(),.02),false);assert.equal(dolly.scale.y,scale);assert.equal(dolly.position.y,floor);
+}
+console.log('PASS production XR posture calibration: raw viewer pose, short-player fallback regression, shifted origins, fixed standing reference and unchanged avatar scale/floor');

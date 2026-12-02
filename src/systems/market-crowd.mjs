@@ -15,19 +15,28 @@ export class MarketCrowd{
     const rank=Math.min(2,space)+u.random()*.55;if(rank>score){best=p;score=rank;}}
    if(u.idle){const preferred=nav.project(w.position);if(occupied.every(p=>distance(p,preferred)>.8))best=preferred;}
    w.position.set(best.x,0,best.z);w.visible=true;occupied.push(w.position);
-   u.v=.82+u.random()*.43;u.gait=.88+u.random()*.24;u.phase=u.random()*Math.PI*2;u.stride=u.random()*3;u.wait=u.idle?0:u.random()*1.7;u.side=.1+u.random()*.14;u.detour=null;
+   u.v=.82+u.random()*.43;u.gait=.88+u.random()*.24;u.phase=u.random()*Math.PI*2;u.stride=u.random()*3;u.wait=u.idle?0:u.random()*1.7;u.side=.1+u.random()*.14;u.detour=null;u.home={x:best.x,z:best.z};
    if(!u.idle)this.plan(w);
   }
  }
  plan(w){
   const u=w.userData,nav=this.nav,path=[],start=nav.project(w.position);let from=start;
+  // Favor a local circuit around each distributed spawn. Score destinations
+  // against other planned stops, so independent loops do not share a hub.
   const destinations=[];
+  const stops=this.walkers.filter(o=>o!==w).flatMap(o=>o.userData.stops||[]);
   for(let leg=0;leg<3;leg++){
-   let target=null;
-   for(let trial=0;trial<40;trial++){const p=nav.cells[Math.floor(u.random()*nav.cells.length)];if(distance(p,from)>3&&destinations.every(q=>distance(p,q)>2)){target=p;break;}}
+   let target=null,best=-Infinity;
+   for(let trial=0;trial<80;trial++){
+    const p=nav.cells[Math.floor(u.random()*nav.cells.length)];
+    if(distance(p,from)<2.5||distance(p,u.home)>6.5||destinations.some(q=>distance(p,q)<2))continue;
+    const spacing=Math.min(3,...stops.map(q=>distance(p,q)));
+    const score=spacing+u.random()*.8-.12*distance(p,u.home);
+    if(score>best){target=p;best=score;}
+   }
    destinations.push(target||nav.cells[Math.floor(u.random()*nav.cells.length)]);from=destinations.at(-1);
   }
-  from=start;
+  u.stops=destinations;from=start;
   for(const target of [...destinations,start]){const section=nav.route(from,target);path.push(...section.slice(0,-1));from=target;}
   path.push(start);u.path=path;u.seg=1;u.detour=null;u.blocked=0;u.recoveries=0;u.watch=null;this.plans++;
  }
@@ -42,7 +51,13 @@ export class MarketCrowd{
   for(let k=0;k<n;k++){
    const w=this.walkers[(k+this.tick)%n],u=w.userData;if(u.idle)continue;
    if(u.wait>0&&distance(w.position,player)>1.5){u.wait=Math.max(0,u.wait-dt);u.walk=0;u.watch=null;continue;}u.wait=0;
-   const p=w.position;let waypoint=u.path[u.seg];if(!waypoint||!this.nav.clear(waypoint.x,waypoint.z)){this.plan(w);u.walk=0;continue;}
+   const p=w.position;
+   // Small back-and-forth steps can reset the goal-progress counter forever.
+   // Require actual displacement; refresh the existing route after six seconds
+   // in the same half-metre pocket, including a detour that never gets clear.
+   if(!u.motionWatch||distance(p,u.motionWatch)>.5)u.motionWatch={x:p.x,z:p.z,time:this.time};
+   else if(this.time-u.motionWatch.time>6){this.plan(w);u.motionWatch={x:p.x,z:p.z,time:this.time};}
+   let waypoint=u.path[u.seg];if(!waypoint||!this.nav.clear(waypoint.x,waypoint.z)){this.plan(w);u.walk=0;continue;}
    if(this.time>=u.retargetAt&&(distance(waypoint,player)<1.5||bodies.some(o=>o!==w&&(o.userData.idle||external.includes(o))&&distance(waypoint,o.position)<.8))){
     u.retargetAt=this.time+1;
     const next=u.path[(u.seg+1)%u.path.length];let alternative=null,best=Infinity;
@@ -54,9 +69,9 @@ export class MarketCrowd{
    let goal=u.detour||{x:waypoint.x-(waypoint.z-prev.z)/len*lane,z:waypoint.z+(waypoint.x-prev.x)/len*lane};
    if(!this.nav.clear(goal.x,goal.z)||!this.nav.segment(p,goal))goal=waypoint;
    if(distance(p,goal)<.09){
-    u.watch=null;u.recoveries=0;
+    u.watch=null;
     if(u.detour){u.detour=null;u.blocked=0;continue;}
-    u.seg++;
+    u.recoveries=0;u.seg++;
     if(u.seg>=u.path.length){u.cycles++;this.plan(w);}
     // Brief, independent pauses only when there is space, never by the player.
     if(u.random()<.22&&distance(p,player)>1.7&&this.walkers.every(o=>o===w||distance(o.position,p)>1))u.wait=.25+u.random()*.9;
@@ -93,7 +108,7 @@ export class MarketCrowd{
     if(!this.nav.segment(p,waypoint)){const prefix=this.nav.route(u.path[0],p),join=this.nav.route(p,waypoint);u.path=[...prefix.slice(0,-1),...join.slice(0,-1),...u.path.slice(u.seg)];u.seg=prefix.length;u.blocked=0;continue;}
     let escape=null,score=-Infinity;
     for(let j=0;j<70;j++){const q=this.nav.cells[Math.floor(u.random()*this.nav.cells.length)],d=distance(p,q);if(d<.7||d>2.2||distance(q,player)<1.2||!this.nav.segment(p,q))continue;
-     const spacing=Math.min(...this.walkers.filter(o=>o!==w).map(o=>distance(q,o.position)));const rank=spacing-.15*d;if(rank>score){escape=q;score=rank;}}
+     const spacing=Math.min(3,...bodies.filter(o=>o!==w).map(o=>distance(q,o.position)));if(spacing<.85||!this.nav.segment(q,waypoint))continue;const rank=spacing-.15*d;if(rank>score){escape=q;score=rank;}}
     if(escape)u.detour={x:escape.x,z:escape.z};u.blocked=0;
    }else if(u.blocked>4){u.detour=null;u.blocked=0;}
   }

@@ -11,15 +11,18 @@ function aim(bone,tip,direction){
 }
 // Adapt the existing seated narrative action, not a new animation clip. The
 // source FBX has a named humanoid rig but no exported sitting animation take.
-function seat(model){
+function seat(model,floorSeated=false){
+ // Home's floor sit keeps knees raised and soles level. Dangling feet in the
+ // generic seated pose otherwise ground the mesh before the hips can settle.
  for(const [side,sign]of [['Left',1],['Right',-1]]){
-  aim(joint(model,side+'UpLeg'),joint(model,side+'Leg'),new THREE.Vector3(sign*.85,-.08,.7));
-  aim(joint(model,side+'Leg'),joint(model,side+'Foot'),new THREE.Vector3(-sign,.0,.18));
+  aim(joint(model,side+'UpLeg'),joint(model,side+'Leg'),new THREE.Vector3(sign*.85,floorSeated?.5:-.08,.7));
+  aim(joint(model,side+'Leg'),joint(model,side+'Foot'),new THREE.Vector3(-sign,floorSeated?-.2:0,.18));
+  if(floorSeated)aim(joint(model,side+'Foot'),joint(model,side+'ToeBase'),new THREE.Vector3(sign*.5,0,.8));
   aim(joint(model,side+'Arm'),joint(model,side+'ForeArm'),new THREE.Vector3(sign*.3,-.8,.25));
   aim(joint(model,side+'ForeArm'),joint(model,side+'Hand'),new THREE.Vector3(-sign*.18,-.3,.75));
  }
 }
-export async function createImportedCharacter({url,height,span,standingReference,animatedBounds=false,pose='standing',phase=0,timeScale=1}){
+export async function createImportedCharacter({url,height,span,standingReference,animatedBounds=false,pose='standing',floorSeated=false,phase=0,timeScale=1}){
  const gltf=await loadGltf(url),model=cloneSkeleton(gltf.scene),offset=new THREE.Group(),visual=new THREE.Group();offset.add(model);visual.add(offset);
  if(animatedBounds&&gltf.animations.length){const sizing=new THREE.AnimationMixer(model);sizing.clipAction(gltf.animations[0]).play();sizing.update(0);}
  const original=bounds(model),size=original.getSize(V());
@@ -27,7 +30,7 @@ export async function createImportedCharacter({url,height,span,standingReference
  // the kurta rig's source units, so use that upright source as the height ruler.
  const sourceStandingHeight=standingReference?bounds(cloneSkeleton((await loadGltf(standingReference)).scene)).getSize(V()).y:size.y;
  visual.scale.setScalar(height?height/sourceStandingHeight:span/Math.max(size.x,size.z));
- if(pose==='seated')seat(model);
+ if(pose==='seated')seat(model,floorSeated);
  if(pose==='lying')visual.rotation.y=Math.PI/2;
  let mixer=null,action=null;
  if(gltf.animations.length){

@@ -326,10 +326,13 @@ export class XRRig {
   }
   _calibrateHeight(){
     if(this.heightAwaitingStart||this.height?.ready)return;
-    const frame=this.renderer.xr.getFrame(),space=this.renderer.xr.getReferenceSpace(),y=this.camera.position.y;
-    if(!frame||!space||!frame.getViewerPose(space)||(this.refSpace!=='local'&&y<=.3))return;
+    const frame=this.renderer.xr.getFrame(),space=this.renderer.xr.getReferenceSpace();
+    const pose=frame&&space&&frame.getViewerPose(space),y=pose?.transform.position.y;
+    if(!pose||!Number.isFinite(y)||(this.refSpace!=='local'&&y<=.3))return;
     this.height.calibrate(y,this.refSpace);this.height.apply(this.player.dolly);
-    this.standingHeadY=this.height.standing;this.bodyHeight=this.height.stature;this.calib=0;
+    // Posture uses the measured reference, even when avatar scaling uses its
+    // fallback stature (e.g. a short player). Never recalibrate it while kneeling.
+    this.standingHeadY=y;this.bodyHeight=this.refSpace==='local-floor'?y:this.height.stature;this.calib=0;
   }
   recalibrate() {
     // Thumbstick presses must not reinterpret a crouch as the player's stature.
@@ -337,12 +340,13 @@ export class XRRig {
   }
   interactionPose() {
     const p=this.player,frame=this.renderer.xr.getFrame(),space=this.renderer.xr.getReferenceSpace();
-    const headTracked=!!(frame&&space&&frame.getViewerPose(space));
+    const trackedPose=frame&&space&&frame.getViewerPose(space);
+    const headTracked=!!trackedPose;
     const valid=this.active&&!this.blurred&&!this.endMode&&p.xrPoseOK&&headTracked;
     p.dolly.updateWorldMatrix(true,true);
     const head=this.camera.getWorldPosition(new THREE.Vector3()),forward=this.camera.getWorldDirection(new THREE.Vector3());
     forward.y=0;if(forward.lengthSq()<1e-4)forward.set(-Math.sin(p.yaw),0,-Math.cos(p.yaw));forward.normalize();
-    return {valid,head,headLocal:this.camera.position.clone(),standingHeadY:this.standingHeadY,
+    return {valid,head,headLocal:trackedPose?new THREE.Vector3().copy(trackedPose.transform.position):null,standingHeadY:this.standingHeadY,
       bodyHeight:this.bodyHeight||1.65,trackingScale:this.height?.scale||1,forward,right:new THREE.Vector3(-forward.z,0,forward.x),
       hands:this.hand.map(i=>{const g=this.grip[i],c=this.ctrl[i],s=this.state[i];return {
         tracked:valid&&!!c.userData.gp&&g.visible&&c.visible,
