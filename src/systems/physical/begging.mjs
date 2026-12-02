@@ -12,7 +12,7 @@ export class BeggingPosture {
   if(!Number.isFinite(this.baseline))this.reset(input);
   // Raw tracking metres, independent of the child's virtual eye height. Require
   // a floor-level sit/kneel rather than a small standing lean or controller dip.
-  const y=input.headLocal.y,drop=this.baseline-y,required=MathUtils.clamp(this.scale*.4,.4,.85);
+  const y=input.headLocal.y,drop=this.baseline-y,required=MathUtils.clamp(this.scale*.35,.4,.85);
   const lowered=drop>=required;
   if(!lowered){this.confirm=0;this.stableY=undefined;}
   else if(!Number.isFinite(this.stableY)||Math.abs(y-this.stableY)>.08){this.confirm=0;this.stableY=y;}

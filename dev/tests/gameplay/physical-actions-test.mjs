@@ -41,3 +41,24 @@ for(const [height,origin]of[[1.65,0],[1.15,-1.15],[2.0,3]]){
  gate.reset();assert.equal(gate.update({...p,standingHeadY:undefined},.02),false,'missing calibration fails closed');assert.equal(gate.update({...p,headLocal:undefined},.02),false,'missing tracking fails closed');
 }
 console.log('PASS begging: sustained headset drop AND two held triggers, standing/hands-only/legacy bypass rejection, release, lost tracking, short/tall users and shifted origins');
+
+// Natural kneeling samples between the old 40% and new 35% drop thresholds.
+// Tracking origins vary; standing references and avatar transforms stay fixed.
+for(const [height,origin,kneelingDrop]of [[1.65,0,.60],[1.15,-1.15,.43],[2.0,3,.74]]){
+ const gate=new BeggingPosture();gate.reset(pose(0,true,origin,height));
+ let p=pose(kneelingDrop,false,origin,height);
+ for(let i=0;i<60;i++)assert.equal(gate.update(p,.02),false,'kneeling alone still requires buttons');
+ assert.equal(gate.seated,true,'comfortable kneeling height recognized');
+ p.hands[0].trigger=1;assert.equal(gate.update(p,.02),false,'kneeling with one trigger rejected');
+ p.hands[1].trigger=1;assert.equal(gate.update(p,.02),true,'kneeling with both triggers accepted');
+ p.hands[1].trigger=0;assert.equal(gate.update(p,.02),false,'release invalidates readiness');
+ p=pose(0,true,origin,height);p.hands.forEach(h=>h.trigger=1);
+ assert.equal(gate.update(p,.02),false,'standing up immediately invalidates kneeling');
+ assert.equal(gate.seated,false);assert.equal(gate.baseline,height+origin);
+ p=pose(.3,true,origin,height);p.hands.forEach(h=>h.trigger=1);
+ for(let i=0;i<60;i++)assert.equal(gate.update(p,.02),false,'slight standing bend still rejected');
+ p=pose(height*.55,true,origin,height);p.hands.forEach(h=>h.trigger=1);
+ for(let i=0;i<20;i++)assert.equal(gate.update(p,.02),false,'confirmation duration remains mandatory');
+ for(let i=0;i<40;i++)gate.update(p,.02);assert.equal(gate.ready,true,'floor sitting remains accepted');
+}
+console.log('PASS conservative kneeling threshold: higher kneeling samples, floor sitting, standing/bend rejection, two triggers, release/rise invalidation and unchanged confirmation/calibration');
