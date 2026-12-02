@@ -27,17 +27,39 @@ export async function attachMovingCharacter(anchor,{url,height,phase=0,police=fa
     for(const m of [...oldMaterials.keys(),...newMaterials.keys()]){m.transparent=true;m.needsUpdate=true;}
   }
   old.forEach(({object})=>object.visible=false);
-  const last=anchor.position.clone();let time=phase,blend=0;
-  const adapter={rig,url,metadata,height,old,update(dt,moving){
+  const last=anchor.position.clone(),offset=rig.model.parent,baseY=offset.position.y;
+  const feet=['LeftFoot','RightFoot'].map(n=>rig.model.getObjectByName(n)).filter(Boolean);
+  let time=phase,blend=0,idle=null,idleFootHeight;
+  const adapter={rig,url,metadata,height,old,
+  setMarketIdle(clip){
+    if(idle)return;
+    // These two supplied models share bone axes; retain the police proportions
+    // and root position, mapping only the storekeeper's animated rotations.
+    const normalize=n=>n.replace(/^mixamorig:?/,'').replace(/_\d+$/,'');
+    const bones=new Map();rig.model.traverse(o=>{if(o.isBone)bones.set(normalize(o.name),o.name);});
+    const tracks=clip.tracks.filter(t=>t.name.endsWith('.quaternion')&&bones.has(normalize(t.name.split('.')[0]))).map(t=>{const copy=t.clone();copy.name=bones.get(normalize(t.name.split('.')[0]))+'.quaternion';return copy;});
+    idle=rig.mixer.clipAction(new THREE.AnimationClip('market-storekeeper-idle',clip.duration,tracks));
+    idle.play();idle.time=phase%clip.duration;idle.setEffectiveWeight(0);adapter.marketIdle=idle;
+  },update(dt,moving,marketIdle=false){
     const distance=Math.hypot(anchor.position.x-last.x,anchor.position.z-last.z);last.copy(anchor.position);
     const step=distance<2?distance:0; // checkpoints/teleports are not walking steps
     const scale=rig.visual.getWorldScale(new THREE.Vector3()).z;
     if(step>0)time+=step/(metadata.distance*scale)*walk.getClip().duration;
     blend+=(moving&&step>1e-6?1-blend:-blend)*Math.min(1,dt*8);
-    walk.time=time%walk.getClip().duration;walk.setEffectiveWeight(blend);stand.setEffectiveWeight(1-blend);
+    const idling=!!idle&&marketIdle&&!moving;
+    walk.time=time%walk.getClip().duration;walk.setEffectiveWeight(blend);stand.setEffectiveWeight(idling?0:1-blend);
+    if(idle){idle.setEffectiveWeight(idling?1-blend:0);if(idling)idle.time=(idle.time+dt)%idle.getClip().duration;}
+    offset.position.y=baseY;
     // Sole grounding is baked from the skinned vertices. Do not apply the
     // standing-vendor foot-joint correction to this moving cycle.
     rig.mixer.update(0);
+    if(idling&&feet.length){
+      rig.visual.updateWorldMatrix(true,true);
+      const floor=anchor.getWorldPosition(new THREE.Vector3()).y,now=Math.min(...feet.map(f=>f.getWorldPosition(new THREE.Vector3()).y));
+      // Measure the new pose once; subsequent frames use its foot joints.
+      idleFootHeight??=now-rig.bounds().min.y;
+      offset.position.y+=(floor+idleFootHeight-now)/rig.visual.getWorldScale(new THREE.Vector3()).y;
+    }
     if(head){head.rotation.y+=anchor.userData.look||0;head.rotation.x+=anchor.userData.lookPitch||0;}
     rig.visual.updateMatrixWorld(true);
   },setMonster(k){

@@ -19,9 +19,9 @@ try{
   return{xr:w.player.xr,pole:pole.toArray(),officers:w.pursuit.figs.map(p=>({position:p.position.toArray(),yaw:p.rotation.y,walk:p.userData.walk,clear:s.crowd.policeNavigation.clear(p.position.x,p.position.z),ground:p.userData.movingVisual.rig.bounds().min.y})),idle:s.crowd.walkers.filter(p=>p.userData.idle).length};
  });
  assert.equal(placement.xr,xr);assert.equal(placement.idle,2);
- for(const p of placement.officers){assert.ok(p.clear);assert.equal(p.walk,0);assert.ok(Math.abs(p.ground)<.045,'grounded officer');assert.ok(Math.hypot(p.position[0]-placement.pole[0],p.position[2]-placement.pole[2])<3,'beside hardware/kirana pole');assert.ok(Math.cos(p.yaw)*(4-p.position[2])+Math.sin(p.yaw)*(31-p.position[0])>0,'facing marketplace');}
+ for(const p of placement.officers){assert.ok(p.clear);assert.equal(p.walk,0);assert.ok(Math.abs(p.ground)<.045,'grounded officer');assert.ok(Math.hypot(p.position[0]-placement.pole[0],p.position[2]-placement.pole[2])<3,'beside hardware/kirana pole');const other=placement.officers.find(o=>o!==p);assert.ok(Math.cos(p.yaw)*(other.position[2]-p.position[2])+Math.sin(p.yaw)*(other.position[0]-p.position[0])>0,'facing partner');}
  assert.ok(Math.hypot(placement.officers[0].position[0]-placement.officers[1].position[0],placement.officers[0].position[2]-placement.officers[1].position[2])>1,'officers spaced apart');
- console.log('PASS',xr?'WebXR':'desktop','idle corner officers grounded, spaced, facing market, outside central pedestrian routes',placement);
+ console.log('PASS',xr?'WebXR':'desktop','idle corner officers grounded, spaced, facing partner, outside central pedestrian routes',placement);
  await page.evaluate(()=>{const w=window.__tlwh;w.world.S.phase='idle';w.player.place(26,8,2.4,1.52);w.player.pitch=0;w.player.apply(0);document.querySelector('#title').style.display='none';w.ui.fade(false);});
  await page.screenshot({path:ARTIFACT_DIR+'/market-police-corner-'+(xr?'vr':'desktop')+'.png',timeout:120000});
  const map=await page.evaluate(()=>{const n=window.__tlwh.world.crowd.navigation;if(n.freeCells<1500)throw Error('open plaza incorrectly blocked');if(!n.clear(31,4))throw Error('laundry still blocks the plaza');return n.boxes;});fs.writeFileSync(ARTIFACT_DIR+'/market-crowd-obstacles.json',JSON.stringify(map));

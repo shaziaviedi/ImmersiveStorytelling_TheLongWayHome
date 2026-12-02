@@ -4,6 +4,7 @@ import { buildOptions } from './build-options.mjs';
 import { readCompleteFile } from './read-complete-file.mjs';
 
 const suites = {
+  'market-idle-details': [['dev/tests/gameplay/market-idle-detail-test.mjs'],['dev/tests/gameplay/market-idle-detail-test.mjs','vr']],
   'home-transition': [['dev/tests/gameplay/scene-audio-test.mjs'],['dev/tests/gameplay/home-transition-test.mjs']],
   'home-transition-vr': [['dev/tests/gameplay/home-transition-test.mjs','vr']],
   'begging-short': [['dev/tests/xr/physical-vr-test.mjs','begging-only','short']],

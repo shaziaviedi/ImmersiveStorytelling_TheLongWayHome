@@ -176,6 +176,11 @@ export async function dressMarket(root, find, lane, laneHangings) {
   for(let i=0;i<3;i++){const c=fabrics.hanging(Math.min(.42,(backZ-frontZ)*.24),.68,i+2);c.position.copy(curve.getPoint(.35+i*.23));c.rotation.y=Math.PI/2;c.name='tailor-side-fabric';dressing.add(c);boothCloths.push(c);}
   // Original scattered scraps retain their shapes and UVs, with distinct authored fabric textures.
   find('ClothScraps').traverse(o=>{if(o.isMesh){const m=o.material;const variant=/Fabric([0-7])/.exec(m.name)?.[1];o.material=fabrics.materials[variant===undefined?3:Number(variant)];}});
+  // Enlarge the existing tape about its center, retaining its counter contact,
+  // original orientation, geometry, UVs and materials.
+  const tape=find('Clutter_37_measuring_tape_01'),tapeBefore=box(tape),tapeCenter=tapeBefore.getCenter(new THREE.Vector3());
+  tape.scale.multiplyScalar(2);place(tape,tapeCenter.x,tapeCenter.z,tapeBefore.min.y);
+  report.measuringTape={object:tape,originalBounds:tapeBefore};
   const piles=[];
   for(const name of ['Counter_Tailor_L','Counter_Tailor_R']){const bb=box(find(name)),center=bb.getCenter(new THREE.Vector3());
     for(let i=0;i<4;i++){const c=fabrics.piece({width:.36,height:.028,depth:.26,variant:i+(name.endsWith('L')?0:4)});c.position.set(center.x,bb.max.y+.002+i*.028,center.z);c.rotation.y=(i%2-.5)*.1;dressing.add(c);piles.push(c);}

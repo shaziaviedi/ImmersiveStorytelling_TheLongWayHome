@@ -888,9 +888,9 @@ export function buildStreet(ctx) {
       const corner=referenceData.find('ElectricPole_NW').getWorldPosition(new THREE.Vector3());
       p.position.set(corner.x + .9 + i * 1.2, 0, corner.z - .65 + i * .25);
       if(policeNav){const occupied=[...walkers,...police.slice(0,i)],available=policeNav.cells.filter(q=>occupied.every(o=>Math.hypot(q.x-o.position.x,q.z-o.position.z)>.8)),safe=available.reduce((a,b)=>Math.hypot(b.x-p.position.x,b.z-p.position.z)<Math.hypot(a.x-p.position.x,a.z-p.position.z)?b:a,available[0]||policeNav.project(p.position));p.position.x=safe.x;p.position.z=safe.z;}
-      p.rotation.y = Math.atan2(31-p.position.x,4-p.position.z);
       p.userData.walk = 0;
     });
+    police.forEach((p,i)=>{const other=police[(i+1)%police.length];p.rotation.y=Math.atan2(other.position.x-p.position.x,other.position.z-p.position.z);});
     if (pursuit) pursuit.stop();
   }
   function start() {
@@ -1025,8 +1025,13 @@ export function buildStreet(ctx) {
       c.rotation.z = 0.04 * Math.sin(t * 0.8 + i);
     });
     if (!pursuit || !pursuit.active)
-      police.forEach((p) => {
-        animateWalker(p, t, dt);
+      police.forEach((p,i) => {
+        if((active||root.visible&&p.visible)&&p.userData.walk<=.02&&p.userData.movingVisual){
+          const other=police[(i+1)%police.length],visual=p.userData.movingVisual;
+          p.rotation.y=Math.atan2(other.position.x-p.position.x,other.position.z-p.position.z);
+          visual.setMarketIdle(vendor.userData.characterRig.action.getClip());
+          visual.update(dt,false,true);
+        }else animateWalker(p, t, dt);
       });
     if (dust.visible) {
       const p = dg.attributes.position;
